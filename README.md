@@ -1,102 +1,177 @@
-# skillc
+# 🧹 skillc
 
-清理散落在各 AI 平台中的 Skills，将独立目录平台的技能逐项链接到 `~/.agents/skills/`，清理历史遗留目录残留，并离线分析技能来源与失效链接。需要 **Node.js 22 或更新版本**，支持 macOS、Linux；无第三方运行依赖，无需 Python。
+[![npm version](https://img.shields.io/npm/v/skillc?style=flat-square)](https://www.npmjs.com/package/skillc)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue?style=flat-square)](https://github.com/maxlee/skillc)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?style=flat-square)](https://github.com/maxlee/skillc)
 
-中央仓库必须已存在。独立目录平台的 `skills` 根目录保持为真实目录：
+统一管理散落在各 AI 编程工具中的本地 Skills。`skillc` 以 `~/.agents/skills/` 为中央仓库，为需要独立目录的平台逐项建立软链接，清理已原生支持中央仓库的历史残留目录，并支持离线检查技能来源与失效链接。
 
 ```text
-~/.trae/skills/
+~/.agents/skills/                  # 中央仓库（唯一维护位置）
+├── skill-a/
+└── skill-b/
+
+~/.claude/skills/                  # 独立目录平台（逐项软链）
 ├── skill-a → ~/.agents/skills/skill-a
 └── skill-b → ~/.agents/skills/skill-b
+
+~/.cursor/skills/                  # 历史遗留目录（仅清理旧残留，不建冗余软链）
 ```
 
-已原生读取 `~/.agents/skills/` 的历史遗留目录（如 `~/.cursor/skills/`、`~/.codex/skills/`、`~/.kilocode/skills/`）仅在目录已存在时清理残留子目录和旧软链，不重建冗余软链接、不主动创建目录，保留根目录及普通文件。
+## ✨ 核心功能
 
-## 使用
+- **🔍 本地盘点**：一键扫描中央仓库和本机已发现的 AI 平台目录，清晰展示各平台的技能数量与目录状态。
+- **🔗 统一同步**：以 `~/.agents/skills/` 为唯一来源，为独立目录平台逐项创建软链接。对于已原生读取中央仓库的平台，仅清理历史遗留目录中的残留内容，不重建冗余软链接。
+- **🕵️ 离线体检与溯源**：零网络请求，离线分析每个技能的来源信息、跨平台重复副本与失效软链接，支持输出 JSON 供脚本集成。
+- **🗑️ 安全定向清理**：支持按平台清空 Skills 目录，或一键清理各平台的失效软链接。操作前可预览完整变更列表，执行删除需手动确认。
 
-当前版本尚未发布到 npm。发布后可以直接执行：
+## 📋 环境要求
+
+- **Node.js**：22 或更新版本
+- **操作系统**：macOS、Linux
+- **运行依赖**：零第三方依赖，无需 Python
+- **前置条件**：本地已存在中央仓库目录 `~/.agents/skills/`
+
+## 📦 安装与快速上手
+
+无需安装，可直接通过 `npx` 运行：
 
 ```sh
-npx skillc                       # 盘点：查看中央仓库及所有本地平台（只读）
-npx skillc check [平台 ...]      # 检查：离线分析技能来源与失效链接（只读）
-npx skillc check --json          # 输出纯净 JSON 报告（供脚本集成）
-npx skillc sync [平台 ...]       # 同步：清理旧目录，独立平台逐项建软链，历史遗留仅清理
-npx skillc rm <平台 ...>         # 清空：清空指定平台 skills（保留空目录与普通文件，不建软链）
-npx skillc rm --broken [平台 ...] # 清理：仅删除各平台失效软链接（不动任何真实目录）
-npx skillc --help
-npx skillc --version
+npx skillc
 ```
 
-常用参数只有 4 个（加 `-h` / `-v`）：
-
-- `--dry-run`（用于 `sync` / `rm`）：仅预览计划，不写入文件、不建锁。
-- `--yes`（用于 `sync` / `rm`）：跳过 `DELETE` 交互确认（非 TTY 终端必传）。
-- `--broken`（用于 `rm`）：仅清理失效软链接，自动执行无需确认。
-- `--json`（用于 `check`）：输出纯净 JSON（无 ANSI 转义码）。
-
-所有命令统一用位置参数传入官方平台 ID（如 `trae`、`claude-code`、`minimax-code`、`opencode`），支持一次传入多个。默认 `skillc` 表格首列会直接显示每个平台对应的 ID；输入错误时会自动给出相近平台建议。
-
-`skillc` 默认输出第一行显示中央仓库的技能文件夹总数（忽略 `.git`、普通文件、失效链接及更深层目录）。随后显示本地发现的平台目录总数，并区分`同步链接`与`历史遗留`；对于历史遗留目录，状态列会进一步区分`有残留`与`已清空`（空目录）。若某个平台目录本身或父目录是软链接等异常情况，只读盘点与 `skillc check` 会跳过该目录并输出告警，不中断整体查看。
-
-`skillc rm <平台 ...>` 用于定向清空指定平台 `skills/` 目录中的直接技能子目录和软链接，**保留空的 `skills/` 根目录与普通文件，且不重建软链**（独立目录平台会在预览中给出醒目警告）。`rm` 完整复用运行锁、软链拦截、挂载点检测与中央仓库反向依赖检查，也不要求中央仓库非空。
-
-## 来源分析（`skillc check`）
-
-`skillc check` 默认纯只读、零网络请求，仅读取 `$HOME` 内的有限本地数据，按置信度分层推断每个技能的来源用户/组织、安装链接与 GitHub 仓库，同时覆盖中央仓库技能与各平台目录中的本地独立技能目录，并自动对跨平台散落副本去重聚合：
-
-1. **高可信（`high`）**：`~/.agents/.skill-lock.json`（`skill-lock`）、技能目录内 `.git/config` 远端（`git-remote`）、软链接目标追溯（`symlink`）、Claude / Gemini 本地插件清单交叉映射（`claude-plugin` / `gemini-plugin`）。
-2. **中可信（`medium`）**：`SKILL.md` YAML frontmatter 中的 `source`/`repo`/`author`/`metadata.author` 等字段（`frontmatter`）、技能目录内 `package.json`（`package-json`）。
-3. **低可信（`low`）**：`LICENSE*` 版权声明（`license`，严格按行首版权声明匹配）、`SKILL.md` 正文或 `README.md` 中的安装命令及 GitHub 仓库链接并过滤常见占位符（`body-url`）。
-4. **未知（`unknown`）**：无上述线索时标记为本地自建或手动安装。
-
-需要删除失效软链接时，请运行 `skillc rm --broken`（支持 `--dry-run` 预览及指定平台名）。
-
-## 清理与链接规则
-
-- 保留平台 `skills` 根目录及普通文件。独立目录平台（`mode: "link"`）在 `sync` 时为中央仓库中的每个直接子目录建立同名链接（忽略 `.git` 和普通文件，不要求包含 `SKILL.md`）；历史遗留目录（`mode: "legacy"`）仅清理其中的子目录和软链接，不重建软链接、不主动创建目录。
-- 已有精确匹配的正确链接会跳过。旧目录链接、大小写不一致的旧链接或失效链接只删除链接本身，不清理链接目标。独立目录平台中，普通文件（或指向非目录的链接）与中央技能规范化同名时，在修改/预览前直接报错。
-- 中央仓库或平台根目录本身、其父目录若为软链接，修改命令立即停止，避免沿根目录链接清理；中央仓库引用待删除内容时也停止。
-- 中央仓库缺失时停止所有修改；中央仓库没有有效技能目录时禁止 `sync`，但允许 `rm` 与 `rm --broken`。`--yes` 不绕过任何安全检查。
-- `rm --broken` 单次检查平台 `skills` 根目录的直接子项，只删除目标不存在或形成循环的软链接。保留有效链接、真实目录和普通文件，不进入技能子目录，也不修改中央仓库；权限错误不视为链接失效。
-
-## 防误删措施与边界
-
-- 展示计划时记录路径对应的文件身份、类型、链接目标，以及待删除目录中各文件的大小和修改时间。确认后重新生成计划；执行过程中逐项复查。目录被替换、文件被改写、根目录变为软链接时停止。
-- 中央仓库的依赖逐跳检查，包括链接中间路径（跳过顶层 `.git`）；经过任何待删除项、出现循环或不能可靠判断时停止。Linux 检查 `/proc/self/mountinfo`，macOS 检查 `/sbin/mount`；平台根目录或删除树中发现挂载点、无法可靠读取挂载信息时停止。
-- 在删除任何原内容之前，为所有待处理的独立目录平台在 `skills` 根目录之外、同一文件系统内建立私有临时目录 `.skillc-stage-*`，预先创建和验证链接，并检测目标文件系统的名称冲突。中央技能名称存在大小写或 Unicode 规范化冲突时也停止。
-- 预检成功后逐项删除旧内容并接入新链接。临时目录仅清理由本次运行创建且身份没有变化的条目，发现陌生文件不会递归清空。
-- 修改命令共用 `~/.agents/.skillc.lock`，用独占创建取得锁，记录 PID 和开始时间。收到 `SIGINT`/`SIGTERM` 时会尽量清理本次临时目录并释放锁；异常强制终止后锁可能遗留，不自动抢占，需先核实无运行中的 `skillc` 再人工移除该锁文件。
-- 出错立即停止并返回非零退出码，列出已完成、失败及未处理的操作。**原文件仍是永久删除，不提供备份或回滚**；失败步骤本身也可能只执行了一部分。
-
-目录表见 `agents.json`，参考自 [vercel-labs/skills 的 `src/agents/definitions.ts`](https://github.com/vercel-labs/skills/blob/main/src/agents/definitions.ts)，核对于 2027-01-01，并保留历史 `iflow-cli`（共 70 条目录路径、79 个平台 ID，含 2 个仅项目级平台）。按当前用户主目录中的固定官方路径扫描，不扫描项目、其他用户或全盘，不按平台环境变量重写路径。
-
-## 本地运行与打包
-
-无依赖需要安装，直接运行：
+也可以全局安装后直接使用 `skillc` 命令：
 
 ```sh
-node bin/skillc.js
-node bin/skillc.js check
-node bin/skillc.js sync --dry-run
-node bin/skillc.js rm --broken --dry-run
-npm test
-npm pack
+npm install -g skillc
 ```
 
-从本地安装包通过 npx 调用，无需发布：
+首次使用建议按以下三步操作：
 
 ```sh
-npx --yes --package ./skillc-0.1.0.tgz skillc --help
-npx --yes --package ./skillc-0.1.0.tgz skillc
-npx --yes --package ./skillc-0.1.0.tgz skillc check
+# 1. 只读盘点中央仓库和本机各平台状态
+npx skillc
+
+# 2. 预览同步计划，确认将清理和链接的内容（不修改文件）
+npx skillc sync --dry-run
+
+# 3. 确认无误后执行同步（按提示输入 DELETE 确认）
+npx skillc sync
 ```
 
-这里 npx 的 `--yes` 仅跳过安装确认；要跳过 `sync` / `rm` 的删除确认，需在 `skillc` 命令后另外传入 `--yes`。
+## 📖 使用说明
 
-测试在系统临时目录（`os.tmpdir()`）中建立完全隔离的模拟夹具，不依赖也不写入本机真实平台目录。安装包只包含入口、源码、目录表、说明和包信息。
+以下命令均以全局安装后的 `skillc` 为例，若未全局安装，将 `skillc` 替换为 `npx skillc` 即可。
 
-## 发布
+### 命令总览
 
-本仓库尚未执行发布。包名为 `skillc`，发布前需确认名称可用或拥有发布权限。当前许可证字段为 `UNLICENSED`，发布前需由维护者确定授权方式。
+| 命令 | 说明 | 是否修改文件 |
+| --- | --- | --- |
+| `skillc` | 盘点中央仓库及所有本地平台目录 | 只读 |
+| `skillc check [平台 ...]` | 离线检查技能来源、散落副本与失效链接 | 只读 |
+| `skillc sync [平台 ...]` | 同步独立目录平台软链，清理历史遗留残留 | 会修改 |
+| `skillc rm <平台 ...>` | 清空指定平台的 Skills 内容，不重建软链 | 会修改 |
+| `skillc rm --broken [平台 ...]` | 仅删除各平台失效的软链接 | 会修改 |
 
-发布前核对包名、版本、许可证及 npm 账号权限，运行 `npm test` 和 `npm pack --dry-run` 审查文件；取得发布批准后，由维护者执行 `npm publish`。
+### 1. 盘点本地平台
+
+直接运行 `skillc`，查看中央仓库技能总数和本机检测到的所有平台目录（含平台 ID、目录路径、模式、文件夹数、软链接数和当前状态）：
+
+```sh
+skillc
+```
+
+### 2. 检查技能来源与失效链接
+
+`skillc check` 为纯只读命令，不发起网络请求，用于查看所有技能的来源归属、跨平台重复副本和失效软链接：
+
+```sh
+# 检查中央仓库及所有已发现的平台
+skillc check
+
+# 仅检查指定平台（支持传入多个平台 ID）
+skillc check claude-code trae
+
+# 输出纯净 JSON 报告，便于脚本或 CI 处理
+skillc check --json
+```
+
+### 3. 同步技能到各平台
+
+`skillc sync` 会以 `~/.agents/skills/` 中的技能目录为准进行同步。独立目录平台会清理旧内容并逐项建立软链接，历史遗留目录仅清理残留项：
+
+```sh
+# 预览所有平台的同步计划
+skillc sync --dry-run
+
+# 同步所有本地平台（交互式输入 DELETE 确认）
+skillc sync
+
+# 仅同步指定平台
+skillc sync claude-code trae
+
+# 跳过交互确认直接执行（适合脚本或非交互终端）
+skillc sync --yes
+```
+
+### 4. 清空指定平台或清理失效链接
+
+清空指定平台的 Skills 内容（保留空的 `skills/` 根目录和普通文件，不重建软链接）：
+
+```sh
+# 预览清空计划
+skillc rm --dry-run opencode
+
+# 执行清空（支持同时指定多个平台）
+skillc rm opencode cursor
+
+# 跳过交互确认
+skillc rm opencode --yes
+```
+
+仅清理各平台目录中的失效软链接（不动有效链接、真实目录和普通文件，也不修改中央仓库）：
+
+```sh
+# 预览将清理的失效链接
+skillc rm --broken --dry-run
+
+# 一键清理所有平台的失效软链接（自动执行，无需确认）
+skillc rm --broken
+
+# 仅清理指定平台的失效软链接
+skillc rm --broken claude-code trae
+```
+
+### ⚙️ 常用选项
+
+| 选项 | 说明 | 适用命令 |
+| --- | --- | --- |
+| `--dry-run` | 仅预览计划，不修改任何文件 | `sync`、`rm` |
+| `--yes` | 跳过 `DELETE` 交互确认，非交互终端必传（不能与 `--dry-run` 同用） | `sync`、`rm`（不含 `--broken`） |
+| `--broken` | 仅清理失效软链接，自动执行无需确认 | `rm` |
+| `--json` | 输出纯净 JSON 报告 | `check` |
+| `-h`, `--help` | 显示帮助信息与全部支持平台列表 | 全局 |
+| `-v`, `--version` | 显示当前版本号 | 全局 |
+
+## 🤖 支持的平台
+
+`skillc` 内置了 **79 个** AI 平台 ID（数据参考自 [vercel-labs/skills](https://github.com/vercel-labs/skills)），按目录形态分为两类处理：
+
+- **独立目录平台（同步链接）**：如 Claude Code（`claude-code`）、Trae（`trae`）、Trae CN（`trae-cn`）、Antigravity（`antigravity`）、Continue（`continue`）、OpenClaw（`openclaw`）等 23 个目录，执行 `sync` 时逐项软链至 `~/.agents/skills/`。
+- **原生兼容平台（历史遗留）**：如 Cursor（`cursor`）、Codex（`codex`）、OpenCode（`opencode`）、Windsurf（`windsurf`）、GitHub Copilot（`github-copilot`）、Gemini CLI（`gemini-cli`）等 46 个目录。这些平台已原生读取 `~/.agents/skills/`，执行 `sync` 时仅清理旧残留，不重建冗余软链接。
+
+此外，已直接使用中央仓库的平台（如 Zed、Warp、Kimi Code CLI）和仅项目级平台（`eve`、`promptscript`）无需额外同步。
+
+所有命令均可直接传入一个或多个官方平台 ID；输入错误时，CLI 会自动给出相近的平台名称建议。运行 `skillc --help` 或查看 [`agents.json`](agents.json) 可获取完整平台列表。
+
+## ⚠️ 使用注意事项
+
+- **先预览再操作**：执行 `sync` 或 `rm` 前，建议先用 `--dry-run` 核对将要删除和链接的项目。
+- **删除不可恢复**：清理掉的平台技能子目录会被永久移除，不会自动备份，也不会合并回中央仓库。对独立目录平台执行 `rm` 后，该平台将失去全部全局技能，重新执行 `sync` 即可恢复链接。
+- **保留根目录与普通文件**：所有修改命令都会保留平台的 `skills/` 根目录本身及其中的普通文件，只处理直接子目录与软链接。
+- **交互确认机制**：`sync` 和 `rm <平台>` 默认需要手动输入 `DELETE` 确认；在非交互终端中需配合 `--yes` 使用。`rm --broken` 只移除失效软链接，会自动执行且无需 `--yes`。
+
+## 🤝 反馈与贡献
+
+如果遇到问题、发现平台目录路径变更或有新的平台支持需求，欢迎前往 [GitHub Issues](https://github.com/maxlee/skillc/issues) 反馈，或直接提交 [Pull Request](https://github.com/maxlee/skillc/pulls)。
