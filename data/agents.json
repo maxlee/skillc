@@ -1,0 +1,474 @@
+{
+  "source": "https://github.com/vercel-labs/skills/blob/main/src/agents/definitions.ts",
+  "checked_on": "2027-01-01",
+  "directories": [
+    {
+      "agents": "AiderDesk",
+      "path": ".aider-desk/skills",
+      "mode": "link",
+      "ids": ["aider-desk"],
+      "detect": [".aider-desk"]
+    },
+    {
+      "agents": "Antigravity, Antigravity CLI",
+      "path": ".gemini/config/skills",
+      "mode": "link",
+      "ids": ["antigravity", "antigravity-cli"],
+      "detect": [
+        ".gemini/antigravity",
+        ".gemini/antigravity-ide",
+        ".gemini/config/skills",
+        ".gemini/config/config.json"
+      ]
+    },
+    {
+      "agents": "AstrBot",
+      "path": ".astrbot/data/skills",
+      "mode": "link",
+      "ids": ["astrbot"],
+      "detect": [".astrbot"]
+    },
+    {
+      "agents": "IBM Bob",
+      "path": ".bob/skills",
+      "mode": "link",
+      "ids": ["bob"],
+      "detect": [".bob"]
+    },
+    {
+      "agents": "Claude Code",
+      "path": ".claude/skills",
+      "mode": "link",
+      "ids": ["claude-code"],
+      "detect": [".claude"]
+    },
+    {
+      "agents": "OpenClaw",
+      "path": ".openclaw/skills",
+      "mode": "link",
+      "ids": ["openclaw"],
+      "detect": [".openclaw"]
+    },
+    {
+      "agents": "CodeArts Agent",
+      "path": ".codeartsdoer/skills",
+      "mode": "link",
+      "ids": ["codearts-agent"],
+      "detect": [".codeartsdoer"]
+    },
+    {
+      "agents": "CodeBuddy",
+      "path": ".codebuddy/skills",
+      "mode": "link",
+      "ids": ["codebuddy"],
+      "detect": [".codebuddy"]
+    },
+    {
+      "agents": "Codemaker",
+      "path": ".codemaker/skills",
+      "mode": "link",
+      "ids": ["codemaker"],
+      "detect": [".codemaker"]
+    },
+    {
+      "agents": "Continue",
+      "path": ".continue/skills",
+      "mode": "link",
+      "ids": ["continue"],
+      "detect": [".continue"]
+    },
+    {
+      "agents": "Cortex Code",
+      "path": ".snowflake/cortex/skills",
+      "mode": "link",
+      "ids": ["cortex"],
+      "detect": [".snowflake/cortex"]
+    },
+    {
+      "agents": "Hermes Agent",
+      "path": ".hermes/skills",
+      "mode": "link",
+      "ids": ["hermes-agent"],
+      "detect": [".hermes"]
+    },
+    {
+      "agents": "inference.sh",
+      "path": ".inferencesh/skills",
+      "mode": "link",
+      "ids": ["inference-sh"],
+      "detect": [".inferencesh"]
+    },
+    {
+      "agents": "Kode",
+      "path": ".kode/skills",
+      "mode": "link",
+      "ids": ["kode"],
+      "detect": [".kode"]
+    },
+    {
+      "agents": "Lingma",
+      "path": ".lingma/skills",
+      "mode": "link",
+      "ids": ["lingma"],
+      "detect": [".lingma"]
+    },
+    {
+      "agents": "Moxby",
+      "path": ".moxby/skills",
+      "mode": "link",
+      "ids": ["moxby"],
+      "detect": [".moxby"]
+    },
+    {
+      "agents": "Ona",
+      "path": ".ona/skills",
+      "mode": "link",
+      "ids": ["ona"],
+      "detect": [".ona"]
+    },
+    {
+      "agents": "Terramind",
+      "path": ".terramind/skills",
+      "mode": "link",
+      "ids": ["terramind"],
+      "detect": [".terramind"]
+    },
+    {
+      "agents": "Tinycloud",
+      "path": ".tinycloud/skills",
+      "mode": "link",
+      "ids": ["tinycloud"],
+      "detect": [".tinycloud"]
+    },
+    {
+      "agents": "Trae",
+      "path": ".trae/skills",
+      "mode": "link",
+      "ids": ["trae"],
+      "detect": [".trae"]
+    },
+    {
+      "agents": "Trae CN",
+      "path": ".trae-cn/skills",
+      "mode": "link",
+      "ids": ["trae-cn"],
+      "detect": [".trae-cn"]
+    },
+    {
+      "agents": "Neovate",
+      "path": ".neovate/skills",
+      "mode": "link",
+      "ids": ["neovate"],
+      "detect": [".neovate"]
+    },
+    {
+      "agents": "AdaL",
+      "path": ".adal/skills",
+      "mode": "link",
+      "ids": ["adal"],
+      "detect": [".adal"]
+    },
+    {
+      "agents": "Amp, Replit, Universal",
+      "path": ".config/agents/skills",
+      "mode": "legacy",
+      "ids": ["amp", "replit", "universal"]
+    },
+    {
+      "agents": "Autohand Code CLI",
+      "path": ".autohand/skills",
+      "mode": "legacy",
+      "ids": ["autohand-code"]
+    },
+    {
+      "agents": "Augment",
+      "path": ".augment/skills",
+      "mode": "legacy",
+      "ids": ["augment"]
+    },
+    {
+      "agents": "Cline",
+      "path": ".cline/skills",
+      "mode": "legacy",
+      "ids": ["cline"]
+    },
+    {
+      "agents": "Code Studio",
+      "path": ".codestudio/skills",
+      "mode": "legacy",
+      "ids": ["codestudio"]
+    },
+    {
+      "agents": "Codex",
+      "path": ".codex/skills",
+      "mode": "legacy",
+      "ids": ["codex"]
+    },
+    {
+      "agents": "Command Code",
+      "path": ".commandcode/skills",
+      "mode": "legacy",
+      "ids": ["command-code"]
+    },
+    {
+      "agents": "Crush",
+      "path": ".config/crush/skills",
+      "mode": "legacy",
+      "ids": ["crush"]
+    },
+    {
+      "agents": "Cursor",
+      "path": ".cursor/skills",
+      "mode": "legacy",
+      "ids": ["cursor"]
+    },
+    {
+      "agents": "Deep Agents",
+      "path": ".deepagents/agent/skills",
+      "mode": "legacy",
+      "ids": ["deepagents"]
+    },
+    {
+      "agents": "Devin for Terminal",
+      "path": ".config/devin/skills",
+      "mode": "legacy",
+      "ids": ["devin"]
+    },
+    {
+      "agents": "Droid",
+      "path": ".factory/skills",
+      "mode": "legacy",
+      "ids": ["droid"]
+    },
+    {
+      "agents": "Firebender",
+      "path": ".firebender/skills",
+      "mode": "legacy",
+      "ids": ["firebender"]
+    },
+    {
+      "agents": "ForgeCode",
+      "path": ".forge/skills",
+      "mode": "legacy",
+      "ids": ["forgecode"]
+    },
+    {
+      "agents": "Gemini CLI",
+      "path": ".gemini/skills",
+      "mode": "legacy",
+      "ids": ["gemini-cli"]
+    },
+    {
+      "agents": "GitHub Copilot",
+      "path": ".copilot/skills",
+      "mode": "legacy",
+      "ids": ["github-copilot"]
+    },
+    {
+      "agents": "Goose",
+      "path": ".config/goose/skills",
+      "mode": "legacy",
+      "ids": ["goose"]
+    },
+    {
+      "agents": "Grok Build",
+      "path": ".grok/skills",
+      "mode": "legacy",
+      "ids": ["grok"]
+    },
+    {
+      "agents": "iFlow CLI (deprecated)",
+      "path": ".iflow/skills",
+      "mode": "legacy",
+      "ids": ["iflow-cli"]
+    },
+    {
+      "agents": "Jazz",
+      "path": ".jazz/skills",
+      "mode": "legacy",
+      "ids": ["jazz"]
+    },
+    {
+      "agents": "Junie",
+      "path": ".junie/skills",
+      "mode": "legacy",
+      "ids": ["junie"]
+    },
+    {
+      "agents": "Kilo Code",
+      "path": ".kilo/skills",
+      "mode": "legacy",
+      "ids": ["kilo"]
+    },
+    {
+      "agents": "Kilo Code (legacy)",
+      "path": ".kilocode/skills",
+      "mode": "legacy",
+      "ids": ["kilo"]
+    },
+    {
+      "agents": "Kimchi",
+      "path": ".config/kimchi/harness/skills",
+      "mode": "legacy",
+      "ids": ["kimchi"]
+    },
+    {
+      "agents": "Kiro CLI",
+      "path": ".kiro/skills",
+      "mode": "legacy",
+      "ids": ["kiro-cli"]
+    },
+    {
+      "agents": "MCPJam",
+      "path": ".mcpjam/skills",
+      "mode": "legacy",
+      "ids": ["mcpjam"]
+    },
+    {
+      "agents": "MiniMax Code",
+      "path": ".minimax/skills",
+      "mode": "legacy",
+      "ids": ["minimax-code"]
+    },
+    {
+      "agents": "Mistral Vibe",
+      "path": ".vibe/skills",
+      "mode": "legacy",
+      "ids": ["mistral-vibe"]
+    },
+    {
+      "agents": "Mux",
+      "path": ".mux/skills",
+      "mode": "legacy",
+      "ids": ["mux"]
+    },
+    {
+      "agents": "OpenCode",
+      "path": ".config/opencode/skills",
+      "mode": "legacy",
+      "ids": ["opencode"]
+    },
+    {
+      "agents": "OpenHands",
+      "path": ".openhands/skills",
+      "mode": "legacy",
+      "ids": ["openhands"]
+    },
+    {
+      "agents": "OpenClaw (legacy Clawdbot)",
+      "path": ".clawdbot/skills",
+      "mode": "legacy",
+      "ids": ["openclaw"]
+    },
+    {
+      "agents": "OpenClaw (legacy Moltbot)",
+      "path": ".moltbot/skills",
+      "mode": "legacy",
+      "ids": ["openclaw"]
+    },
+    {
+      "agents": "Pi",
+      "path": ".pi/agent/skills",
+      "mode": "legacy",
+      "ids": ["pi"]
+    },
+    {
+      "agents": "Posit Assistant",
+      "path": ".posit/assistant/skills",
+      "mode": "legacy",
+      "ids": ["posit-assistant"]
+    },
+    {
+      "agents": "Qoder",
+      "path": ".qoder/skills",
+      "mode": "legacy",
+      "ids": ["qoder"]
+    },
+    {
+      "agents": "Qoder CN",
+      "path": ".qoder-cn/skills",
+      "mode": "legacy",
+      "ids": ["qoder-cn"]
+    },
+    {
+      "agents": "Qwen Code",
+      "path": ".qwen/skills",
+      "mode": "legacy",
+      "ids": ["qwen-code"]
+    },
+    {
+      "agents": "Reasonix",
+      "path": ".reasonix/skills",
+      "mode": "legacy",
+      "ids": ["reasonix"]
+    },
+    {
+      "agents": "Rovo Dev",
+      "path": ".rovodev/skills",
+      "mode": "legacy",
+      "ids": ["rovodev"]
+    },
+    {
+      "agents": "Roo Code",
+      "path": ".roo/skills",
+      "mode": "legacy",
+      "ids": ["roo"]
+    },
+    {
+      "agents": "Tabnine CLI",
+      "path": ".tabnine/agent/skills",
+      "mode": "legacy",
+      "ids": ["tabnine-cli"]
+    },
+    {
+      "agents": "Windsurf",
+      "path": ".codeium/windsurf/skills",
+      "mode": "legacy",
+      "ids": ["windsurf"]
+    },
+    {
+      "agents": "ZCode",
+      "path": ".zcode/skills",
+      "mode": "legacy",
+      "ids": ["zcode"]
+    },
+    {
+      "agents": "Zencoder, Zenflow",
+      "path": ".zencoder/skills",
+      "mode": "legacy",
+      "ids": ["zencoder", "zenflow"]
+    },
+    {
+      "agents": "Pochi",
+      "path": ".pochi/skills",
+      "mode": "legacy",
+      "ids": ["pochi"]
+    },
+    {
+      "agents": "Dexto, fx, Kimi Code CLI, Loaf, Sarvam Code, Warp, Zed",
+      "path": ".agents/skills",
+      "mode": "central",
+      "ids": [
+        "dexto",
+        "fx",
+        "kimi-code-cli",
+        "loaf",
+        "sarvam-code",
+        "warp",
+        "zed"
+      ]
+    }
+  ],
+  "project_only": [
+    {
+      "agents": "Eve",
+      "ids": ["eve"],
+      "project_path": "agent/skills"
+    },
+    {
+      "agents": "PromptScript",
+      "ids": ["promptscript"],
+      "project_path": ".agents/skills"
+    }
+  ]
+}

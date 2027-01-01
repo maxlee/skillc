@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 — skillc</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("skillc-theme");
+        if (t === "light" || t === "dark") {
+          document.documentElement.dataset.theme = t;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="notfound-shell">
+    <header>
+      <a href="./" class="brand-link" aria-label="skillc">
+        <svg class="brand-mark" viewBox="0 0 132 28" fill="none" aria-hidden="true">
+          <path class="wm-primary" d="M2 2h24v24H2V2zm4 4v16h16V6H6z"/>
+          <rect class="wm-inner" x="9" y="9" width="10" height="10"/>
+          <text x="36" y="20" class="wm-primary" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700">skill<tspan class="wm-secondary">c</tspan></text>
+        </svg>
+      </a>
+    </header>
+
+    <main class="notfound-main">
+      <p class="notfound-code">[404]</p>
+      <h1 class="hero-title">页面未找到 / Page not found</h1>
+      <p class="hero-lead">当前路径不存在。你可以返回 skillc 首页，或前往 GitHub 仓库查看文档与源码。</p>
+      <div class="hero-actions">
+        <a href="./" class="btn-primary">返回首页</a>
+        <a href="https://github.com/maxlee/skillc" class="btn-secondary" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </main>
+
+    <footer class="footer-copy">skillc v0.1.1 · https://maxlee.github.io/skillc/</footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+  <style>
+    .bg { fill: #fbfbfb; }
+    .outer { fill: #1f1f1f; }
+    .inner { fill: #d2d2d2; }
+    .bar { fill: #3b5cf6; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0c0c0c; }
+      .outer { fill: #eeeeee; }
+      .inner { fill: #4b4b4b; }
+      .bar { fill: #6b8fff; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32"/>
+  <path class="outer" d="M4 4h24v24H4V4zm4 4v16h16V8H8z"/>
+  <rect class="inner" x="11" y="11" width="10" height="10"/>
+  <rect class="bar" x="11" y="11" width="4" height="10"/>
+</svg>
