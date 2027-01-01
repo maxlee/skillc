@@ -1,0 +1,27 @@
+{
+  "name": "skillc",
+  "version": "0.1.0",
+  "description": "Clean scattered AI agent skills, manage per-skill symlinks, and inspect skill provenance",
+  "type": "module",
+  "bin": {
+    "skillc": "bin/skillc.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "agents.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test",
+    "start": "node bin/skillc.js"
+  }
+}
