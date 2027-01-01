@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { run } from '../src/cli.js';
-
 try {
   await run();
 } catch (error) {

@@ -1,716 +1,353 @@
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import path from 'node:path';
-import { within, stat, children } from './safety.js';
+import { within, stat, readEntries } from './safety.js';
 import { agentReadsCentral, centralSources, inspectCentral, platformRoots } from './skills.js';
 
 const UNREADABLE = new Set(['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'EISDIR']);
-const CONFIDENCE_RANK = { high: 0, medium: 1, low: 2, unknown: 3 };
-const PLACEHOLDER_OWNERS = new Set([
-  'example', 'owner', 'user', 'username', 'org', 'your-org', 'your-user',
-  'your-username', 'my-org', 'my-user', 'acme', 'foo', 'bar', 'placeholder', 'repo',
-]);
-
-function readTextSafe(file, maxBytes = 65536) {
+const CONF_RANK = { high: 0, medium: 1, low: 2, unknown: 3 };
+const PLACEHOLDERS = new Set(['example', 'owner', 'user', 'username', 'org', 'your-org', 'your-user', 'your-username', 'my-org', 'my-user', 'acme', 'foo', 'bar', 'placeholder', 'repo']);
+const HOSTS = 'github\\.com|gitlab\\.com|bitbucket\\.org|codeberg\\.org|gitee\\.com';
+const REPO_RES = [
+  [new RegExp(`^https?:\\/\\/(?:www\\.)?(${HOSTS})\\/([A-Za-z0-9-]+)\\/([A-Za-z0-9_.-]+?)(?:\\.git)?(?:[/?#].*)?$`, 'i'), true],
+  [new RegExp(`^(?:ssh:\\/\\/)?git@(${HOSTS})[:/]([A-Za-z0-9-]+)\\/([A-Za-z0-9_.-]+?)(?:\\.git)?(?:[/?#].*)?$`, 'i'), true],
+  [/^github:([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/i, false],
+  [/^([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/, false],
+];
+const URL_SCAN_RE = new RegExp(`https?:\\/\\/(${HOSTS})\\/([A-Za-z0-9-]+)\\/([A-Za-z0-9_.-]+)`, 'gi');
+const CMD_SCAN_RE = /(?:npx\s+)?skills?\s+add\s+(?:https?:\/\/github\.com\/)?([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)/gi;
+const LICENSE_FILES = ['LICENSE', 'LICENSE.txt', 'LICENSE.md', 'NOTICE', 'NOTICE.txt'];
+const MANIFEST_FILES = ['plugin.json', '.claude-plugin/plugin.json', '.gemini-plugin/plugin.json', '.cursor-plugin/plugin.json', '.agy-install.json'];
+const normKey = name => String(name || '').replace(/::/g, '-').trim().toLowerCase();
+const sha256 = text => createHash('sha256').update(text).digest('hex');
+const statSafe = (f, follow = false) => { try { return stat(f, follow); } catch (e) { if (UNREADABLE.has(e.code)) return undefined; throw e; } };
+const realpathSafe = f => { try { return fs.realpathSync(f); } catch (e) { if (UNREADABLE.has(e.code) || e.code === 'ELOOP') return null; throw e; } };
+const readTextSafe = (file, maxBytes = 65536) => {
   let fd;
   try {
-    fd = fs.openSync(file, 'r');
-    const info = fs.fstatSync(fd);
+    fd = fs.openSync(file, 'r'); const info = fs.fstatSync(fd);
     if (!info.isFile()) return null;
-    const size = Math.min(info.size, maxBytes);
-    const buffer = Buffer.allocUnsafe(size);
-    const read = fs.readSync(fd, buffer, 0, size, 0);
-    return buffer.subarray(0, read).toString('utf8');
-  } catch (error) {
-    if (UNREADABLE.has(error.code)) return null;
-    throw error;
-  } finally {
-    if (fd !== undefined) fs.closeSync(fd);
-  }
-}
-
-function readJsonSafe(file, warnings) {
+    const size = Math.min(info.size, maxBytes), buf = Buffer.allocUnsafe(size);
+    return buf.subarray(0, fs.readSync(fd, buf, 0, size, 0)).toString('utf8');
+  } catch (e) { if (UNREADABLE.has(e.code)) return null; throw e; }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+};
+const readJsonSafe = (file, warnings) => {
   const text = readTextSafe(file, 4 * 1024 * 1024);
   if (text === null) return null;
-  try { return JSON.parse(text); }
-  catch (error) {
-    warnings?.push(`无法解析 JSON 文件 ${file}：${error.message}`);
-    return null;
-  }
-}
-
-function realpathSafe(file) {
-  try { return fs.realpathSync(file); }
-  catch (error) {
-    if (UNREADABLE.has(error.code) || error.code === 'ELOOP') return null;
-    throw error;
-  }
-}
-
-function stripQuotes(value) {
-  const trimmed = value.trim();
-  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-    return trimmed.slice(1, -1).trim();
-  }
-  return trimmed;
-}
-
-export function parseGitHubRepo(raw) {
-  if (typeof raw !== 'string') return null;
-  let value = raw.trim();
-  if (!value) return null;
-  value = value.replace(/^git\+/, '');
-  let match = /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(value);
-  if (!match) match = /^(?:ssh:\/\/)?git@github\.com[:/]([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(value);
-  if (!match) match = /^github:([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(value);
-  if (!match) match = /^([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/.exec(value);
-  if (!match) return null;
-  const owner = match[1];
-  const name = match[2].replace(/\.git$/i, '');
-  if (!owner || !name || name === '.' || name === '..') return null;
-  return { owner, repo: `${owner}/${name}` };
-}
-
-export function buildGitHubUrl(repo, skillPath, ref) {
+  try { return JSON.parse(text); } catch (e) { warnings?.push(`无法解析 JSON 文件 ${file}：${e.message}`); return null; }
+};
+const stripQuotes = v => { const t = v.trim(); return ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) ? t.slice(1, -1).trim() : t.replace(/\s+#.*$/, '').trim(); };
+export function buildRepoUrl(host, repo, skillPath, ref) {
   if (!repo) return null;
-  const base = `https://github.com/${repo}`;
+  const base = `https://${host || 'github.com'}/${repo}`;
   if (!skillPath || typeof skillPath !== 'string') return base;
-  const normalized = skillPath.replace(/\\/g, '/').replace(/^\/+/, '');
-  const dir = path.posix.basename(normalized).toLowerCase() === 'skill.md'
-    ? path.posix.dirname(normalized)
-    : normalized;
+  const norm = skillPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const dir = path.posix.basename(norm).toLowerCase() === 'skill.md' ? path.posix.dirname(norm) : norm;
   if (!dir || dir === '.') return base;
-  const encodedDir = dir.split('/').filter(Boolean).map(encodeURIComponent).join('/');
-  return `${base}/tree/${encodeURIComponent(ref || 'main')}/${encodedDir}`;
+  const seg = host === 'gitlab.com' ? '-/tree' : host === 'bitbucket.org' ? 'src' : host === 'codeberg.org' ? 'src/branch' : 'tree';
+  return `${base}/${seg}/${encodeURIComponent(ref || 'main')}/${dir.split('/').filter(Boolean).map(encodeURIComponent).join('/')}`;
 }
-
+export const buildGitHubUrl = (repo, skillPath, ref) => buildRepoUrl('github.com', repo, skillPath, ref);
+export function parseGitRepo(raw) {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim().replace(/^git\+/, '');
+  if (!value) return null;
+  for (const [re, hasHost] of REPO_RES) {
+    const m = re.exec(value); if (!m) continue;
+    const host = hasHost ? m[1].toLowerCase() : 'github.com', owner = hasHost ? m[2] : m[1], name = (hasHost ? m[3] : m[2]).replace(/\.git$/i, '');
+    if (!owner || !name || name === '.' || name === '..') return null;
+    const repo = `${owner}/${name}`;
+    return { host, owner, repo, url: `https://${host}/${repo}.git`, webUrl: buildRepoUrl(host, repo) };
+  }
+  return null;
+}
+export const parseGitHubRepo = raw => { const p = parseGitRepo(raw); return p?.host === 'github.com' ? { owner: p.owner, repo: p.repo } : null; };
+export function gitTreeSha(dir, budget = null, depth = 0) {
+  if (depth > 16) return null;
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { if (UNREADABLE.has(e.code)) return null; throw e; }
+  const chunks = [];
+  for (const e of entries.filter(x => x.name !== '.git').sort((a, b) => ((a.isDirectory() ? `${a.name}/` : a.name) < (b.isDirectory() ? `${b.name}/` : b.name) ? -1 : 1))) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      const sub = gitTreeSha(full, budget, depth + 1); if (!sub) return null;
+      chunks.push(Buffer.from(`40000 ${e.name}\0`), Buffer.from(sub, 'hex'));
+    } else if (e.isSymbolicLink()) {
+      const t = Buffer.from(fs.readlinkSync(full));
+      chunks.push(Buffer.from(`120000 ${e.name}\0`), createHash('sha1').update(`blob ${t.length}\0`).update(t).digest());
+    } else if (e.isFile()) {
+      if (budget) { const st = statSafe(full); if (!st || ++budget.files > budget.maxFiles || (budget.bytes += st.size) > budget.maxBytes) return null; }
+      const data = fs.readFileSync(full), mode = fs.statSync(full).mode & 0o111 ? '100755' : '100644';
+      chunks.push(Buffer.from(`${mode} ${e.name}\0`), createHash('sha1').update(`blob ${data.length}\0`).update(data).digest());
+    }
+  }
+  const body = Buffer.concat(chunks);
+  return createHash('sha1').update(`tree ${body.length}\0`).update(body).digest('hex');
+}
 export function parseFrontmatter(text) {
   if (typeof text !== 'string') return { fields: {}, metadata: {}, body: '' };
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  if (!match) return { fields: {}, metadata: {}, body: text };
-  const raw = match[1];
-  const body = text.slice(match[0].length);
-  const fields = {};
-  const metadata = {};
-  let inMetadata = false;
-  for (const line of raw.split(/\r?\n/)) {
+  const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text, lines = src.split(/\r?\n/);
+  if (lines[0]?.trim() !== '---') return { fields: {}, metadata: {}, body: src };
+  const fields = {}, metadata = {}, isBlock = v => /^[|>][+-]?\d*(?:\s+#.*)?$/.test(v.trim());
+  let inMeta = false, blockIndent = -1;
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i], indent = line.match(/^[ \t]*/)[0].length;
+    if (blockIndent >= 0) { if (!line.trim() || indent > blockIndent) continue; blockIndent = -1; }
+    if (indent === 0 && /^(?:---|\.\.\.)\s*$/.test(line)) return { fields, metadata, body: lines.slice(i + 1).join('\n') };
     if (!line.trim() || /^\s*#/.test(line)) continue;
-    const indent = line.match(/^[ \t]*/)[0].length;
-    if (inMetadata && indent >= 2) {
-      const sub = /^[ \t]+([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line);
-      if (sub) {
-        const val = stripQuotes(sub[2]);
-        if (val && val !== '|' && val !== '>') metadata[sub[1].toLowerCase()] = val;
-      }
-      continue;
-    }
-    if (indent === 0) {
-      inMetadata = false;
-      const top = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line);
-      if (!top) continue;
-      const key = top[1].toLowerCase();
-      const val = stripQuotes(top[2]);
-      if (key === 'metadata' && !val) {
-        inMetadata = true;
-      } else if (val && val !== '|' && val !== '>') {
-        fields[key] = val;
-      }
+    const match = (inMeta && indent >= 2 ? /^[ \t]+([A-Za-z0-9_-]+)\s*:\s*(.*)$/ : (indent === 0 ? /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/ : null))?.exec(line);
+    if (!match) { if (indent === 0) inMeta = false; continue; }
+    const key = match[1].toLowerCase(), rawVal = match[2].trim();
+    if (indent === 0 && key === 'metadata' && !rawVal) inMeta = true;
+    else if (isBlock(rawVal)) blockIndent = indent;
+    else { if (indent === 0) inMeta = false; const val = stripQuotes(rawVal); if (val) (indent === 0 ? fields : metadata)[key] = val; }
+  }
+  return { fields: {}, metadata: {}, body: src };
+}
+function readGitRemote(dir, home) {
+  let cfg = path.join(dir, '.git/config');
+  if (statSafe(path.join(dir, '.git'))?.isFile()) {
+    const ptr = readTextSafe(path.join(dir, '.git'), 1024)?.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
+    const gd = ptr && realpathSafe(path.resolve(dir, ptr));
+    if (!gd || (home && !within(gd, home))) return null;
+    cfg = path.join(gd, 'config');
+    if (!statSafe(cfg)?.isFile()) {
+      const cm = readTextSafe(path.join(gd, 'commondir'), 1024)?.trim(), cd = cm && realpathSafe(path.resolve(gd, cm));
+      if (cd && (!home || within(cd, home))) cfg = path.join(cd, 'config');
     }
   }
-  return { fields, metadata, body };
-}
-
-function readGitRemote(dir) {
-  const config = readTextSafe(path.join(dir, '.git/config'), 16384);
-  if (!config) return null;
-  let currentRemote = null;
-  let originUrl = null;
-  let fallbackUrl = null;
-  for (const line of config.split(/\r?\n/)) {
-    const section = /^\s*\[(.+?)\]\s*$/.exec(line);
-    if (section) {
-      const remoteMatch = /^remote\s+"([^"]+)"$/i.exec(section[1].trim());
-      currentRemote = remoteMatch ? remoteMatch[1] : null;
-      continue;
-    }
-    if (!currentRemote) continue;
-    const urlMatch = /^\s*url\s*=\s*(.+?)\s*$/i.exec(line);
-    if (!urlMatch) continue;
-    const url = urlMatch[1].trim();
-    if (currentRemote.toLowerCase() === 'origin') { originUrl = url; break; }
-    if (!fallbackUrl) fallbackUrl = url;
+  const text = readTextSafe(cfg, 16384);
+  if (!text) return null;
+  let cur = null, fallback = null;
+  for (const line of text.split(/\r?\n/)) {
+    const sec = /^\s*\[(.+?)\]\s*$/.exec(line);
+    if (sec) { cur = /^remote\s+"([^"]+)"$/i.exec(sec[1].trim())?.[1] || null; continue; }
+    const url = cur && /^\s*url\s*=\s*(.+?)\s*$/i.exec(line)?.[1]?.trim();
+    if (url) { if (cur.toLowerCase() === 'origin') return url; fallback ||= url; }
   }
-  return originUrl || fallbackUrl;
+  return fallback;
 }
-
-function readPackageMeta(dir) {
-  const data = readJsonSafe(path.join(dir, 'package.json'));
-  if (!data || typeof data !== 'object') return null;
-  const repoRaw = typeof data.repository === 'string'
-    ? data.repository
-    : (typeof data.repository?.url === 'string' ? data.repository.url : null);
-  const homepage = typeof data.homepage === 'string' ? data.homepage.trim() : null;
-  const authorName = typeof data.author === 'string'
-    ? data.author.trim()
-    : (typeof data.author?.name === 'string' ? data.author.name.trim() : null);
-  const authorUrl = typeof data.author === 'object' && typeof data.author?.url === 'string'
-    ? data.author.url.trim()
-    : null;
-  if (!repoRaw && !homepage && !authorName && !authorUrl) return null;
-  return { repoRaw, homepage, authorName, authorUrl };
-}
-
-function readPluginManifest(dir) {
-  for (const rel of ['plugin.json', '.claude-plugin/plugin.json', '.gemini-plugin/plugin.json']) {
-    const data = readJsonSafe(path.join(dir, rel));
-    if (!data || typeof data !== 'object') continue;
-    const repoRaw = typeof data.repository === 'string'
-      ? data.repository
-      : (typeof data.repository?.url === 'string' ? data.repository.url : null);
-    const homepage = typeof data.homepage === 'string' ? data.homepage.trim() : null;
-    const authorName = typeof data.author === 'string'
-      ? data.author.trim()
-      : (typeof data.author?.name === 'string' ? data.author.name.trim() : null);
-    const authorUrl = typeof data.author === 'object' && typeof data.author?.url === 'string'
-      ? data.author.url.trim()
-      : null;
-    const name = typeof data.name === 'string' ? data.name.trim() : null;
-    return { name, repoRaw, homepage, authorName, authorUrl };
-  }
-  return null;
-}
-
-function fromMetaObject(meta, evidence, confidence) {
+const pickMeta = d => {
+  if (!d || typeof d !== 'object') return null;
+  const repoRaw = typeof d.repository === 'string' ? d.repository : (typeof d.repository?.url === 'string' ? d.repository.url : (typeof d.repo === 'string' ? d.repo : null));
+  const homepage = typeof d.homepage === 'string' ? d.homepage.trim() : (typeof d.sourceUrl === 'string' ? d.sourceUrl.trim() : null);
+  const authorName = typeof d.author === 'string' ? d.author.trim() : (typeof d.author?.name === 'string' ? d.author.name.trim() : null);
+  const authorUrl = typeof d.author === 'object' && typeof d.author?.url === 'string' ? d.author.url.trim() : null;
+  return (repoRaw || homepage || authorName || authorUrl) ? { repoRaw, homepage, authorName, authorUrl } : null;
+};
+const readMeta = (dir, incPkg = true) => { for (const rel of incPkg ? [...MANIFEST_FILES, 'package.json'] : MANIFEST_FILES) { const m = pickMeta(readJsonSafe(path.join(dir, rel))); if (m) return m; } return null; };
+const metaToEv = (meta, evidence, confidence) => {
   if (!meta) return null;
-  const gh = parseGitHubRepo(meta.repoRaw) || parseGitHubRepo(meta.homepage) || parseGitHubRepo(meta.authorUrl);
-  if (gh) {
-    return {
-      confidence,
-      evidence,
-      owner: gh.owner,
-      repo: gh.repo,
-      installUrl: `https://github.com/${gh.repo}.git`,
-      githubUrl: buildGitHubUrl(gh.repo),
-    };
-  }
+  const p = parseGitRepo(meta.repoRaw) || parseGitRepo(meta.homepage) || parseGitRepo(meta.authorUrl);
+  if (p) return { confidence, evidence, owner: p.owner, repo: p.repo, installUrl: p.url, githubUrl: p.webUrl };
   const url = meta.repoRaw || meta.homepage || meta.authorUrl || null;
   let owner = meta.authorName ? meta.authorName.replace(/<[^>]*>/g, '').trim() : null;
-  if (!owner && url) {
-    try { owner = new URL(url).hostname; } catch { owner = null; }
-  }
-  if (!owner && !url) return null;
-  return { confidence, evidence, owner, repo: null, installUrl: url, githubUrl: null };
-}
-
+  if (!owner && url) try { owner = new URL(url).hostname; } catch { owner = null; }
+  return owner || url ? { confidence, evidence, owner, repo: null, installUrl: url, githubUrl: null } : null;
+};
 export function extractLicenseHolder(dir) {
-  const lineRe = /^\s*(?:copyright\s+(?:\(c\)|©)\s*(?:\d{4}(?:\s*[-–,]\s*\d{4})*\s+)?|copyright\s+\d{4}(?:\s*[-–,]\s*\d{4})*\s+|©\s*\d{4}(?:\s*[-–,]\s*\d{4})*\s+)(.+)$/i;
-  for (const name of ['LICENSE', 'LICENSE.txt', 'LICENSE.md']) {
-    const text = readTextSafe(path.join(dir, name), 2048);
+  const re = /^\s*(?:copyright\s+(?:\(c\)|©)\s*(?:\d{4}(?:\s*[-–,]\s*\d{4})*\s+)?|copyright\s+\d{4}(?:\s*[-–,]\s*\d{4})*\s+|©\s*\d{4}(?:\s*[-–,]\s*\d{4})*\s+)(.+)$/i;
+  for (const name of LICENSE_FILES) {
+    const text = readTextSafe(path.join(dir, name), 32768);
     if (!text) continue;
     for (const line of text.split(/\r?\n/)) {
-      const match = lineRe.exec(line);
-      if (!match) continue;
-      const holder = match[1]
-        .replace(/\ball\s+rights\s+reserved\.?/i, '')
-        .replace(/<[^>]*>/g, '')
-        .replace(/[.,;:\s]+$/, '')
-        .trim();
-      if (!holder || holder.length > 80 || /^\[.*\]$/.test(holder)) continue;
-      if (/^(?:owner|holder|notice|law|license|permission|the\s+copyright|or\s+entity)/i.test(holder)) continue;
-      if (/\bauthorized\s+by\b|\bsubject\s+to\b|\bshall\b/i.test(holder)) continue;
-      return holder;
+      const m = re.exec(line); if (!m) continue;
+      const h = m[1].replace(/\ball\s+rights\s+reserved\.?/i, '').replace(/<[^>]*>/g, '').replace(/[.,;:\s]+$/, '').trim();
+      if (h && h.length <= 80 && !/^\[.*\]$/.test(h) && !/^(?:owner|holder|notice|law|license|permission|the\s+copyright|or\s+entity)/i.test(h) && !/\bauthorized\s+by\b|\bsubject\s+to\b|\bshall\b/i.test(h)) return h;
     }
   }
   return null;
 }
-
-function extractBodyRef(dir, bodyText) {
-  const sources = [];
-  if (bodyText) sources.push(bodyText.slice(0, 8192));
-  const readme = readTextSafe(path.join(dir, 'README.md'), 8192);
-  if (readme) sources.push(readme);
-  for (const text of sources) {
-    const cmdMatches = text.matchAll(/(?:npx\s+)?skills?\s+add\s+(?:https?:\/\/github\.com\/)?([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)/gi);
-    for (const m of cmdMatches) {
-      const gh = parseGitHubRepo(m[1]);
-      if (gh && !PLACEHOLDER_OWNERS.has(gh.owner.toLowerCase())) {
-        return {
-          confidence: 'low',
-          evidence: 'body-url',
-          owner: gh.owner,
-          repo: gh.repo,
-          installUrl: `https://github.com/${gh.repo}.git`,
-          githubUrl: buildGitHubUrl(gh.repo),
-        };
-      }
-    }
-  }
-  for (const text of sources) {
-    const urlMatches = text.matchAll(/https?:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)/gi);
-    for (const m of urlMatches) {
-      const gh = parseGitHubRepo(`${m[1]}/${m[2]}`);
-      if (gh && !PLACEHOLDER_OWNERS.has(gh.owner.toLowerCase())) {
-        return {
-          confidence: 'low',
-          evidence: 'body-url',
-          owner: gh.owner,
-          repo: gh.repo,
-          installUrl: `https://github.com/${gh.repo}.git`,
-          githubUrl: buildGitHubUrl(gh.repo),
-        };
-      }
-    }
+function extractBodyRef(dir, bodyText, hasReadme) {
+  const sources = [...(bodyText ? [bodyText.slice(0, 8192)] : []), ...(hasReadme ? [readTextSafe(path.join(dir, 'README.md'), 8192)].filter(Boolean) : [])];
+  for (const re of [CMD_SCAN_RE, URL_SCAN_RE]) for (const text of sources) for (const m of text.matchAll(re)) {
+    const p = parseGitRepo(re === CMD_SCAN_RE ? m[1] : m[0]);
+    if (p && !PLACEHOLDERS.has(p.owner.toLowerCase())) return { confidence: 'low', evidence: 'body-url', owner: p.owner, repo: p.repo, installUrl: p.url, githubUrl: p.webUrl };
   }
   return null;
 }
-
+const makeLockEv = e => {
+  const p = parseGitRepo(e.sourceUrl) || parseGitRepo(e.source);
+  return p
+    ? { confidence: 'high', evidence: 'skill-lock', owner: p.owner, repo: p.repo, installUrl: e.sourceUrl || p.url, githubUrl: buildRepoUrl(p.host, p.repo, e.skillPath, e.commit || e.ref), skillPath: e.skillPath || null, commit: e.commit || null, installedAt: e.installedAt || null }
+    : { confidence: 'high', evidence: 'skill-lock', owner: e.source || null, repo: null, installUrl: e.sourceBaseUrl || e.sourceUrl || e.source || null, githubUrl: null, installedAt: e.installedAt || null };
+};
+function lookupSkillHash(indexes, skillMd) {
+  if (!indexes.lazyDirs?.length) return null;
+  if (!indexes.sizeBuckets) {
+    indexes.sizeBuckets = new Map();
+    for (const item of indexes.lazyDirs) {
+      const f = path.join(item.dir, 'SKILL.md'), st = statSafe(f);
+      if (st?.isFile()) (indexes.sizeBuckets.get(st.size) || indexes.sizeBuckets.set(st.size, []).get(st.size)).push({ file: f, ev: item.ev });
+    }
+  }
+  const bucket = indexes.sizeBuckets.get(Buffer.byteLength(skillMd, 'utf8'));
+  if (!bucket) return null;
+  const target = sha256(skillMd);
+  for (const item of bucket) {
+    if (item.hash === undefined) { const t = readTextSafe(item.file, 65536); item.hash = t ? sha256(t) : null; }
+    if (item.hash === target) return { ...item.ev, confidence: 'high', evidence: 'skill-hash' };
+  }
+  return null;
+}
 export function loadProvenanceIndexes(home) {
-  const warnings = [];
-  const lock = new Map();
-  const lockPath = path.join(home, '.agents/.skill-lock.json');
-  const lockData = readJsonSafe(lockPath, warnings);
-  if (lockData && typeof lockData.skills === 'object' && lockData.skills !== null) {
-    for (const [name, entry] of Object.entries(lockData.skills)) {
-      if (entry && typeof entry === 'object') lock.set(name, entry);
+  const warnings = [], lock = new Map(), lockByNorm = new Map(), lockByHash = new Map();
+  const claudePlugins = new Map(), geminiPlugins = new Map(), pluginIndex = new Map(), lazyDirs = [];
+  const pushKey = (k, ev) => { if (!k) return; const l = pluginIndex.get(k) || []; if (!l.some(x => x.evidence === ev.evidence && x.repo === ev.repo && x.owner === ev.owner)) l.push(ev); pluginIndex.set(k, l); };
+  const recordPlugin = (name, ev, skillDir, legacyMap) => { pushKey(name, ev); pushKey(normKey(name), ev); if (legacyMap && !legacyMap.has(name)) legacyMap.set(name, ev); if (skillDir) lazyDirs.push({ dir: skillDir, ev }); };
+  const indexSkills = (dir, ev, legacyMap) => {
+    if (!statSafe(dir)?.isDirectory()) return;
+    for (const c of readEntries(dir)) if (c.dirent ? (c.dirent.isDirectory() || c.dirent.isSymbolicLink()) : statSafe(c.file, true)?.isDirectory()) recordPlugin(c.name, ev, c.file, legacyMap);
+  };
+  const indexPluginDir = (dir, evidence, fallbackOwner, legacyMap, ref) => {
+    const real = realpathSafe(dir), skillsDir = real && within(real, home) && path.join(real, 'skills');
+    if (!skillsDir || !statSafe(skillsDir)?.isDirectory()) return;
+    const remote = readGitRemote(real, home), meta = readMeta(real);
+    const p = parseGitRepo(remote) || (meta && (parseGitRepo(meta.repoRaw) || parseGitRepo(meta.homepage) || parseGitRepo(meta.authorUrl)));
+    indexSkills(skillsDir, { confidence: 'high', evidence, owner: p?.owner || meta?.authorName || fallbackOwner, repo: p?.repo || null, installUrl: p?.url || remote || meta?.homepage || `${evidence}:${fallbackOwner}`, githubUrl: p ? buildRepoUrl(p.host, p.repo, null, ref) : null, plugin: fallbackOwner }, legacyMap);
+  };
+  for (const [name, entry] of Object.entries(readJsonSafe(path.join(home, '.agents/.skill-lock.json'), warnings)?.skills || {})) {
+    if (!entry || typeof entry !== 'object') continue;
+    lock.set(name, entry); if (!lockByNorm.has(normKey(name))) lockByNorm.set(normKey(name), entry);
+    const dn = typeof entry.skillPath === 'string' && path.posix.basename(path.posix.dirname(entry.skillPath.replace(/\\/g, '/')));
+    if (dn && dn !== '.' && dn !== 'skills' && !lockByNorm.has(normKey(dn))) lockByNorm.set(normKey(dn), entry);
+    if (entry.skillFolderHash && !lockByHash.has(entry.skillFolderHash)) lockByHash.set(entry.skillFolderHash, entry);
+  }
+  const markets = readJsonSafe(path.join(home, '.claude/plugins/known_marketplaces.json'), warnings) || {};
+  const bindings = readJsonSafe(path.join(home, '.claude/plugins/plugin-directory-bindings.json'), warnings)?.bindings || {};
+  for (const [key, records] of Object.entries(readJsonSafe(path.join(home, '.claude/plugins/installed_plugins.json'), warnings)?.plugins || {})) {
+    const mkt = key.includes('@') ? key.split('@').slice(1).join('@') : null, bRaw = bindings[key]?.repositoryKey;
+    const mParsed = parseGitRepo(markets[mkt]?.source?.repo || markets[mkt]?.source?.url) || (bRaw ? parseGitRepo(`https://${bRaw.split('#')[0]}`) : null);
+    for (const inst of Array.isArray(records) ? records : []) {
+      const real = inst?.installPath && realpathSafe(inst.installPath); if (!real || !within(real, home)) continue;
+      const meta = readMeta(real, false), p = parseGitRepo(readGitRemote(real, home)) || (meta && (parseGitRepo(meta.repoRaw) || parseGitRepo(meta.homepage))) || mParsed;
+      indexSkills(path.join(real, 'skills'), { confidence: 'high', evidence: 'claude-plugin', pluginKey: key, marketplace: mkt, plugin: key, owner: p?.owner || meta?.authorName || mkt || null, repo: p?.repo || null, installUrl: p?.url || meta?.homepage || key, githubUrl: p ? buildRepoUrl(p.host, p.repo, null, inst.gitCommitSha) : null, commit: inst.gitCommitSha || null }, claudePlugins);
     }
   }
-
-  const claudePlugins = new Map();
-  const marketplacesPath = path.join(home, '.claude/plugins/known_marketplaces.json');
-  const marketplaces = readJsonSafe(marketplacesPath, warnings) || {};
-  const installedPath = path.join(home, '.claude/plugins/installed_plugins.json');
-  const installed = readJsonSafe(installedPath, warnings);
-  if (installed && typeof installed.plugins === 'object' && installed.plugins !== null) {
-    for (const [pluginKey, records] of Object.entries(installed.plugins)) {
-      const marketplace = pluginKey.includes('@') ? pluginKey.split('@').slice(1).join('@') : null;
-      const mEntry = marketplace ? marketplaces[marketplace] : null;
-      const mRepoRaw = mEntry?.source?.repo || mEntry?.source?.url || null;
-      const mGh = parseGitHubRepo(mRepoRaw);
-      for (const inst of Array.isArray(records) ? records : []) {
-        if (!inst?.installPath) continue;
-        const real = realpathSafe(inst.installPath);
-        if (!real || !within(real, home)) continue;
-        const skillsDir = path.join(real, 'skills');
-        if (!stat(skillsDir)?.isDirectory()) continue;
-        const manifest = readPluginManifest(real);
-        const remoteGh = parseGitHubRepo(readGitRemote(real));
-        const manifestGh = manifest ? (parseGitHubRepo(manifest.repoRaw) || parseGitHubRepo(manifest.homepage)) : null;
-        const gh = remoteGh || manifestGh || mGh;
-        for (const child of children(skillsDir)) {
-          const skillName = path.basename(child);
-          if (claudePlugins.has(skillName)) continue;
-          claudePlugins.set(skillName, {
-            pluginKey,
-            marketplace,
-            owner: gh?.owner || manifest?.authorName || marketplace || null,
-            repo: gh?.repo || null,
-            installUrl: gh ? `https://github.com/${gh.repo}.git` : (manifest?.homepage || null),
-            githubUrl: gh ? buildGitHubUrl(gh.repo, null, inst.gitCommitSha) : null,
-            commit: inst.gitCommitSha || null,
-          });
-        }
-      }
-    }
+  const mktDirs = new Set(Object.values(markets).map(m => m?.installLocation).filter(Boolean));
+  const mktBase = path.join(home, '.claude/plugins/marketplaces');
+  if (statSafe(mktBase)?.isDirectory()) for (const d of readEntries(mktBase)) if (d.dirent ? d.dirent.isDirectory() : statSafe(d.file)?.isDirectory()) mktDirs.add(d.file);
+  for (const mktDir of mktDirs) {
+    const real = realpathSafe(mktDir); if (!real || !within(real, home) || !statSafe(real)?.isDirectory()) continue;
+    const mktJson = readJsonSafe(path.join(real, '.claude-plugin/marketplace.json')), entry = Object.values(markets).find(m => realpathSafe(m?.installLocation) === real);
+    const p = parseGitRepo(entry?.source?.repo || entry?.source?.url) || parseGitRepo(readGitRemote(real, home)) || parseGitRepo(mktJson?.owner?.url);
+    indexSkills(path.join(real, 'skills'), { confidence: 'high', evidence: 'claude-marketplace', owner: p?.owner || mktJson?.owner?.name || path.basename(real), repo: p?.repo || null, installUrl: p?.url || null, githubUrl: p?.webUrl || null });
+    for (const sub of ['plugins', 'external_plugins']) { const sd = path.join(real, sub); if (statSafe(sd)?.isDirectory()) for (const c of readEntries(sd)) indexPluginDir(c.file, 'claude-marketplace', p?.owner || c.name); }
   }
-
-  const geminiPlugins = new Map();
-  const geminiDir = path.join(home, '.gemini/config/plugins');
-  if (stat(geminiDir)?.isDirectory()) {
-    for (const pluginDir of children(geminiDir)) {
-      const realPlugin = realpathSafe(pluginDir);
-      if (!realPlugin || !within(realPlugin, home)) continue;
-      if (!stat(realPlugin)?.isDirectory()) continue;
-      const skillsDir = path.join(realPlugin, 'skills');
-      if (!stat(skillsDir)?.isDirectory()) continue;
-      const pluginName = path.basename(pluginDir);
-      const manifest = readPluginManifest(realPlugin);
-      const pkgMeta = readPackageMeta(realPlugin);
-      const remoteUrl = readGitRemote(realPlugin);
-      const gh = parseGitHubRepo(remoteUrl)
-        || (manifest ? (parseGitHubRepo(manifest.repoRaw) || parseGitHubRepo(manifest.homepage) || parseGitHubRepo(manifest.authorUrl)) : null)
-        || (pkgMeta ? (parseGitHubRepo(pkgMeta.repoRaw) || parseGitHubRepo(pkgMeta.homepage)) : null);
-      const owner = gh?.owner || manifest?.authorName || pkgMeta?.authorName || pluginName;
-      const installUrl = gh ? `https://github.com/${gh.repo}.git` : (remoteUrl || manifest?.homepage || pkgMeta?.homepage || null);
-      const githubUrl = gh ? buildGitHubUrl(gh.repo) : null;
-      for (const child of children(skillsDir)) {
-        const skillName = path.basename(child);
-        if (geminiPlugins.has(skillName)) continue;
-        geminiPlugins.set(skillName, { pluginName, owner, repo: gh?.repo || null, installUrl, githubUrl });
-      }
+  for (const root of ['.trae', '.trae-cn']) {
+    for (const [name, slug] of Object.entries(readJsonSafe(path.join(home, root, 'skill-config.json'), warnings)?.marketplaceSkills || {})) {
+      const parts = String(slug).split('/'), p = parts.length >= 2 ? parseGitRepo(`${parts[0]}/${parts[1]}`) : null;
+      if (p) recordPlugin(name, { confidence: 'high', evidence: 'trae-marketplace', owner: p.owner, repo: p.repo, installUrl: p.url, githubUrl: p.webUrl });
     }
+    indexSkills(path.join(home, root, 'builtin_skills'), { confidence: 'high', evidence: 'trae-builtin', owner: 'trae-builtin', repo: null, installUrl: null, githubUrl: null });
   }
-
-  return { lock, claudePlugins, geminiPlugins, warnings };
+  indexSkills(path.join(home, '.gemini/antigravity/builtin/skills'), { confidence: 'high', evidence: 'antigravity-builtin', owner: 'antigravity-builtin', repo: null, installUrl: null, githubUrl: null });
+  const curCache = path.join(home, '.cursor/plugins/cache');
+  if (statSafe(curCache)?.isDirectory()) for (const m of readEntries(curCache)) if (statSafe(m.file)?.isDirectory()) for (const p of readEntries(m.file)) if (statSafe(p.file)?.isDirectory()) for (const v of readEntries(p.file)) indexPluginDir(v.file, 'cursor-plugin', p.name);
+  for (const [rel, ev, legacy] of [['.gemini/config/plugins', 'gemini-plugin', geminiPlugins], ['.cursor/plugins/local', 'cursor-plugin'], ['.config/opencode/plugins', 'opencode-plugin'], ['.copilot/installed-plugins', 'copilot-plugin']]) {
+    const dir = path.join(home, rel); if (statSafe(dir)?.isDirectory()) for (const d of readEntries(dir)) indexPluginDir(d.file, ev, d.name, legacy);
+  }
+  return { lock, lockByNorm, lockByHash, claudePlugins, geminiPlugins, pluginIndex, lazyDirs, warnings };
 }
-
-function inspectAncestorRepoOrPlugin(realDir, home) {
-  let current = realDir;
-  for (let depth = 0; depth < 3; depth++) {
-    if (!within(current, home)) break;
-    const remote = readGitRemote(current);
-    if (remote) {
-      const gh = parseGitHubRepo(remote);
-      return {
-        confidence: 'high',
-        evidence: 'symlink',
-        owner: gh?.owner || null,
-        repo: gh?.repo || null,
-        installUrl: remote,
-        githubUrl: gh ? buildGitHubUrl(gh.repo) : null,
-      };
-    }
-    const manifest = fromMetaObject(readPluginManifest(current), 'symlink', 'high');
-    if (manifest) return manifest;
-    const pkg = fromMetaObject(readPackageMeta(current), 'symlink', 'high');
-    if (pkg) return pkg;
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
+function inspectAncestor(realDir, home) {
+  for (let cur = realDir, d = 0; d < 3 && within(cur, home); d++, cur = path.dirname(cur)) {
+    const remote = readGitRemote(cur, home);
+    if (remote) { const p = parseGitRepo(remote); return { confidence: 'high', evidence: 'symlink', owner: p?.owner || null, repo: p?.repo || null, installUrl: remote, githubUrl: p?.webUrl || null }; }
+    const meta = metaToEv(readMeta(cur), 'symlink', 'high'); if (meta) return meta;
+    if (path.dirname(cur) === cur) break;
   }
   return null;
 }
-
 export function resolveSkillProvenance(skillDir, name, indexes, home) {
-  const linfo = stat(skillDir);
-  const isSymlink = Boolean(linfo?.isSymbolicLink());
-  const rawTarget = isSymlink ? fs.readlinkSync(skillDir) : null;
-  const realDir = realpathSafe(skillDir) || skillDir;
-
-  // Tier 1 (high): .skill-lock.json
-  const lockEntry = indexes.lock.get(name);
-  if (lockEntry) {
-    if (lockEntry.sourceType === 'github' || parseGitHubRepo(lockEntry.sourceUrl) || parseGitHubRepo(lockEntry.source)) {
-      const gh = parseGitHubRepo(lockEntry.sourceUrl) || parseGitHubRepo(lockEntry.source);
-      if (gh) {
-        return {
-          confidence: 'high',
-          evidence: 'skill-lock',
-          owner: gh.owner,
-          repo: gh.repo,
-          installUrl: lockEntry.sourceUrl || `https://github.com/${gh.repo}.git`,
-          githubUrl: buildGitHubUrl(gh.repo, lockEntry.skillPath, lockEntry.commit || lockEntry.ref),
-          skillPath: lockEntry.skillPath || null,
-          commit: lockEntry.commit || null,
-          installedAt: lockEntry.installedAt || null,
-        };
-      }
-    }
-    return {
-      confidence: 'high',
-      evidence: 'skill-lock',
-      owner: lockEntry.source || null,
-      repo: null,
-      installUrl: lockEntry.sourceBaseUrl || lockEntry.sourceUrl || lockEntry.source || null,
-      githubUrl: null,
-      installedAt: lockEntry.installedAt || null,
-    };
+  const isLink = Boolean(statSafe(skillDir)?.isSymbolicLink()), rawTarget = isLink ? fs.readlinkSync(skillDir) : null, realDir = realpathSafe(skillDir) || skillDir;
+  let names = new Set(); try { names = new Set(fs.readdirSync(realDir)); } catch { /* Unreadable dir falls through. */ }
+  const cands = [], pushLock = e => { if (e) cands.push(makeLockEv(e)); };
+  pushLock(indexes.lock.get(name) || indexes.lockByNorm?.get(normKey(name)));
+  if (names.has('.git')) { const remote = readGitRemote(realDir, home), p = remote && parseGitRepo(remote); if (remote) cands.push({ confidence: 'high', evidence: 'git-remote', owner: p?.owner || null, repo: p?.repo || null, installUrl: remote, githubUrl: p?.webUrl || null }); }
+  if (isLink) cands.push((within(realDir, home) && inspectAncestor(realDir, home)) || { confidence: 'high', evidence: 'symlink', owner: 'local-symlink', repo: null, installUrl: rawTarget || realDir, githubUrl: null });
+  for (const k of new Set([name, normKey(name)])) for (const ev of indexes.pluginIndex?.get(k) || []) cands.push(ev);
+  if (names.has('.codex-system-skills.marker')) cands.push({ confidence: 'high', evidence: 'codex-builtin', owner: 'openai', repo: 'openai/codex', installUrl: 'https://github.com/openai/codex.git', githubUrl: buildGitHubUrl('openai/codex') });
+  let hasHigh = cands.some(c => c.confidence === 'high');
+  const skillMd = names.has('SKILL.md') ? readTextSafe(path.join(realDir, 'SKILL.md'), hasHigh ? 2048 : 65536) : null;
+  const parsed = skillMd ? parseFrontmatter(skillMd) : { fields: {}, metadata: {}, body: '' }, fmName = parsed.fields.name || null;
+  if (!hasHigh && fmName) {
+    pushLock(indexes.lock.get(fmName) || indexes.lockByNorm?.get(normKey(fmName)));
+    for (const k of new Set([fmName, normKey(fmName)])) for (const ev of indexes.pluginIndex?.get(k) || []) cands.push(ev);
+    hasHigh = cands.some(c => c.confidence === 'high');
   }
-
-  // Tier 1 (high): .git/config inside skill dir
-  const remote = readGitRemote(realDir);
-  if (remote) {
-    const gh = parseGitHubRepo(remote);
-    return {
-      confidence: 'high',
-      evidence: 'git-remote',
-      owner: gh?.owner || null,
-      repo: gh?.repo || null,
-      installUrl: remote,
-      githubUrl: gh ? buildGitHubUrl(gh.repo) : null,
-    };
+  if (!hasHigh) {
+    const hashHit = skillMd && lookupSkillHash(indexes, skillMd);
+    if (hashHit) cands.push(hashHit);
+    else if (indexes.lockByHash?.size) { const sha = gitTreeSha(realDir, { files: 0, bytes: 0, maxFiles: 64, maxBytes: 2 * 1024 * 1024 }); if (sha && indexes.lockByHash.has(sha)) cands.push({ ...makeLockEv(indexes.lockByHash.get(sha)), matchedBy: 'git-tree-sha1' }); }
+    hasHigh = cands.some(c => c.confidence === 'high');
   }
-
-  // Tier 1 (high): symlink target
-  if (isSymlink) {
-    const traced = within(realDir, home) ? inspectAncestorRepoOrPlugin(realDir, home) : null;
-    if (traced) return traced;
-    return {
-      confidence: 'high',
-      evidence: 'symlink',
-      owner: 'local-symlink',
-      repo: null,
-      installUrl: rawTarget || realDir,
-      githubUrl: null,
-    };
-  }
-
-  // Tier 1 (high): Claude / Gemini plugin manifests
-  const claude = indexes.claudePlugins.get(name);
-  if (claude) {
-    return {
-      confidence: 'high',
-      evidence: 'claude-plugin',
-      owner: claude.owner,
-      repo: claude.repo,
-      installUrl: claude.installUrl || claude.pluginKey,
-      githubUrl: claude.githubUrl,
-      plugin: claude.pluginKey,
-    };
-  }
-  const gemini = indexes.geminiPlugins.get(name);
-  if (gemini) {
-    return {
-      confidence: 'high',
-      evidence: 'gemini-plugin',
-      owner: gemini.owner,
-      repo: gemini.repo,
-      installUrl: gemini.installUrl || `gemini-plugin:${gemini.pluginName}`,
-      githubUrl: gemini.githubUrl,
-      plugin: gemini.pluginName,
-    };
-  }
-
-  // Tier 2 (medium): SKILL.md frontmatter
-  const skillMdText = readTextSafe(path.join(realDir, 'SKILL.md'), 65536);
-  const parsed = skillMdText ? parseFrontmatter(skillMdText) : { fields: {}, metadata: {}, body: '' };
-  const lookup = keys => {
-    for (const k of keys) {
-      if (parsed.fields[k]) return parsed.fields[k];
-      if (parsed.metadata[k]) return parsed.metadata[k];
-    }
-    return null;
-  };
-  const fmUrl = lookup(['source', 'repo', 'repository', 'github', 'homepage', 'url', 'origin']);
-  const fmAuthor = lookup(['author', 'owner', 'maintainer']);
+  const look = ks => { for (const k of ks) if (parsed.fields[k] || parsed.metadata[k]) return parsed.fields[k] || parsed.metadata[k]; return null; };
+  const fmUrl = look(['source', 'repo', 'repository', 'github', 'homepage', 'url', 'origin']), fmAuthor = look(['author', 'owner', 'maintainer']);
   if (fmUrl || fmAuthor) {
-    const gh = parseGitHubRepo(fmUrl);
-    if (gh) {
-      return {
-        confidence: 'medium',
-        evidence: 'frontmatter',
-        owner: fmAuthor || gh.owner,
-        repo: gh.repo,
-        installUrl: fmUrl.startsWith('http') || fmUrl.startsWith('git@') ? fmUrl : `https://github.com/${gh.repo}.git`,
-        githubUrl: buildGitHubUrl(gh.repo),
-      };
-    }
-    return {
-      confidence: 'medium',
-      evidence: 'frontmatter',
-      owner: fmAuthor || (() => { try { return new URL(fmUrl).hostname; } catch { return null; } })(),
-      repo: null,
-      installUrl: fmUrl || null,
-      githubUrl: null,
-    };
+    const p = parseGitRepo(fmUrl);
+    if (p) cands.push({ confidence: 'medium', evidence: 'frontmatter', owner: fmAuthor || p.owner, repo: p.repo, installUrl: fmUrl.startsWith('http') || fmUrl.startsWith('git@') ? fmUrl : p.url, githubUrl: p.webUrl });
+    else { let owner = fmAuthor; if (!owner && fmUrl) try { owner = new URL(fmUrl).hostname; } catch { owner = null; } cands.push({ confidence: 'medium', evidence: 'frontmatter', owner, repo: null, installUrl: fmUrl || null, githubUrl: null }); }
   }
-
-  // Tier 2 (medium): package.json
-  const pkgResult = fromMetaObject(readPackageMeta(realDir), 'package-json', 'medium');
-  if (pkgResult) return pkgResult;
-
-  // Tier 3 (low): LICENSE copyright
-  const holder = extractLicenseHolder(realDir);
-  if (holder) {
-    return {
-      confidence: 'low',
-      evidence: 'license',
-      owner: holder,
-      repo: null,
-      installUrl: null,
-      githubUrl: null,
-    };
+  if (names.has('package.json')) { const ev = metaToEv(pickMeta(readJsonSafe(path.join(realDir, 'package.json'))), 'package-json', 'medium'); if (ev) cands.push(ev); }
+  if (!cands.some(c => c.confidence === 'high' || c.confidence === 'medium')) {
+    if (LICENSE_FILES.some(f => names.has(f))) { const holder = extractLicenseHolder(realDir); if (holder) cands.push({ confidence: 'low', evidence: 'license', owner: holder, repo: null, installUrl: null, githubUrl: null }); }
+    const bodyRef = extractBodyRef(realDir, parsed.body, names.has('README.md')); if (bodyRef) cands.push(bodyRef);
   }
-
-  // Tier 3 (low): SKILL.md body / README.md install commands or GitHub URL
-  const bodyRef = extractBodyRef(realDir, parsed.body);
-  if (bodyRef) return bodyRef;
-
-  // Tier 4: unknown
-  return {
-    confidence: 'unknown',
-    evidence: 'none',
-    owner: null,
-    repo: null,
-    installUrl: null,
-    githubUrl: null,
-  };
+  if (!cands.length) return { confidence: 'unknown', evidence: 'none', owner: null, repo: null, installUrl: null, githubUrl: null, evidences: [] };
+  cands.sort((a, b) => CONF_RANK[a.confidence] - CONF_RANK[b.confidence]);
+  const seen = new Set(), evidences = [];
+  for (const c of cands) { const k = `${c.evidence}|${c.repo || ''}|${c.owner || ''}|${c.installUrl || ''}`; if (!seen.has(k)) { seen.add(k); evidences.push({ confidence: c.confidence, evidence: c.evidence, owner: c.owner, repo: c.repo, installUrl: c.installUrl }); } }
+  const best = cands[0], strong = [...new Set(cands.filter(c => (c.confidence === 'high' || c.confidence === 'medium') && c.repo).map(c => c.repo.toLowerCase()))];
+  const others = best.repo ? strong.filter(r => r !== best.repo.toLowerCase()) : [];
+  return { ...best, evidences, ...(others.length ? { conflict: { primary: best.repo, others, message: `多源仓库冲突：${best.repo} vs ${others.join(', ')}` } } : {}) };
 }
-
 export function analyzeProvenance(home, agents) {
   home = fs.realpathSync(home);
-  const filterList = agents === undefined || (Array.isArray(agents) && !agents.length)
-    ? undefined
-    : (Array.isArray(agents) ? agents : [agents]);
-  const indexes = loadProvenanceIndexes(home);
-  const warnings = [...indexes.warnings];
+  const filter = agents === undefined || (Array.isArray(agents) && !agents.length) ? undefined : (Array.isArray(agents) ? agents : [agents]);
+  const indexes = loadProvenanceIndexes(home), warnings = [...indexes.warnings], brokenWarnings = [], brokenLinks = [];
   const centralInfo = inspectCentral(home, { allowAnomaly: true });
   if (centralInfo.anomaly) warnings.push(`中央仓库异常 ${centralInfo.root}：${centralInfo.anomaly}`);
-
-  const entries = platformRoots(home, filterList, { allowAnomaly: true });
-  const includeAllCentral = !filterList || filterList.some(agentReadsCentral);
-
-  const centralMap = new Map();
-  if (centralInfo.rootExists && !centralInfo.anomaly) {
-    for (const dir of centralSources(centralInfo.root)) {
-      centralMap.set(path.basename(dir), dir);
-    }
-  }
-
-  const linkedPlatformsBySkill = new Map();
-  const duplicateCopiesByCentral = new Map();
-  const includedCentralNames = new Set(includeAllCentral ? centralMap.keys() : []);
-  const platformLocalMap = new Map();
-
-  for (const entry of entries) {
-    if (entry.anomaly) {
-      warnings.push(`跳过异常目录 ${entry.root}：${entry.anomaly}`);
-      continue;
-    }
-    if (!stat(entry.root)?.isDirectory()) continue;
-    for (const child of children(entry.root)) {
-      const info = stat(child);
-      if (!info) continue;
-      if (info.isSymbolicLink()) {
+  const centralMap = new Map(), centralRealMap = new Map();
+  if (centralInfo.rootExists && !centralInfo.anomaly) for (const dir of centralSources(centralInfo.root)) { const n = path.basename(dir), r = realpathSafe(dir); centralMap.set(n, dir); if (r) centralRealMap.set(r, n); }
+  const linkedBy = new Map(), dupBy = new Map(), localMap = new Map(), included = new Set(!filter || filter.some(agentReadsCentral) ? centralMap.keys() : []);
+  const addLocal = (name, child, entry) => { const ex = localMap.get(name); if (!ex) localMap.set(name, { name, dir: child, platformRoots: [entry.root], platformMode: entry.mode, extraDirs: [] }); else if (!ex.platformRoots.includes(entry.root)) { ex.platformRoots.push(entry.root); ex.extraDirs.push(child); } };
+  let checked = 0;
+  for (const entry of platformRoots(home, filter, { allowAnomaly: true })) {
+    if (entry.anomaly) { const msg = `跳过异常目录 ${entry.root}：${entry.anomaly}`; warnings.push(msg); brokenWarnings.push(msg); continue; }
+    if (!statSafe(entry.root)?.isDirectory()) continue;
+    checked++;
+    for (const { name, file: child, dirent } of readEntries(entry.root)) {
+      if (dirent ? dirent.isSymbolicLink() : statSafe(child)?.isSymbolicLink()) {
+        let target; try { target = fs.readlinkSync(child); } catch (e) { if (e.code === 'ENOENT') continue; throw e; }
         const real = realpathSafe(child);
-        if (real && centralInfo.rootExists && !centralInfo.anomaly && within(real, centralInfo.root)) {
-          const name = path.basename(real);
-          if (centralMap.has(name)) {
-            if (filterList) includedCentralNames.add(name);
-            const list = linkedPlatformsBySkill.get(name) || [];
-            if (!list.includes(entry.root)) list.push(entry.root);
-            linkedPlatformsBySkill.set(name, list);
-          }
-        }
-      } else if (info.isDirectory()) {
-        const name = path.basename(child);
-        if (name === '.git') continue;
-        if (centralMap.has(name)) {
-          if (filterList) includedCentralNames.add(name);
-          const copies = duplicateCopiesByCentral.get(name) || [];
-          if (!copies.some(c => c.root === entry.root)) copies.push({ root: entry.root, dir: child });
-          duplicateCopiesByCentral.set(name, copies);
-        } else {
-          const existing = platformLocalMap.get(name);
-          if (!existing) {
-            platformLocalMap.set(name, {
-              name,
-              dir: child,
-              platformRoot: entry.root,
-              platformRoots: [entry.root],
-              platformMode: entry.mode,
-              extraDirs: [],
-            });
-          } else if (!existing.platformRoots.includes(entry.root)) {
-            existing.platformRoots.push(entry.root);
-            existing.extraDirs.push(child);
-          }
-        }
+        if (!real) { brokenLinks.push({ file: child, root: entry.root, mode: entry.mode, target }); continue; }
+        const direct = path.resolve(path.dirname(child), target), cName = (centralInfo.rootExists && !centralInfo.anomaly && within(direct, centralInfo.root)) ? path.relative(centralInfo.root, direct).split(path.sep)[0] : centralRealMap.get(real);
+        if (cName && centralMap.has(cName)) { if (filter) included.add(cName); const l = linkedBy.get(cName) || []; if (!l.includes(entry.root)) l.push(entry.root); linkedBy.set(cName, l); }
+        else if (statSafe(child, true)?.isDirectory() && name !== '.git') addLocal(name, child, entry);
+      } else if ((dirent ? dirent.isDirectory() : statSafe(child)?.isDirectory()) && name !== '.git') {
+        if (centralMap.has(name)) { if (filter) included.add(name); const l = dupBy.get(name) || []; if (!l.some(c => c.root === entry.root)) l.push({ root: entry.root, dir: child }); dupBy.set(name, l); }
+        else addLocal(name, child, entry);
       }
     }
   }
-
-  const pickBestProvenance = (primary, candidates) => {
-    let best = primary;
-    for (const candidate of candidates) {
-      if (CONFIDENCE_RANK[candidate.confidence] < CONFIDENCE_RANK[best.confidence]) {
-        best = candidate;
-      }
-    }
-    return best;
+  const memo = new Map(), resolveWithExtras = (dir, name, extraDirs) => {
+    const get = d => { const k = `${realpathSafe(d) || d}|${name}`; if (!memo.has(k)) memo.set(k, resolveSkillProvenance(d, name, indexes, home)); return memo.get(k); };
+    const pri = get(dir);
+    return extraDirs.length && pri.confidence === 'unknown' ? extraDirs.map(get).reduce((b, c) => (CONF_RANK[c.confidence] < CONF_RANK[b.confidence] ? c : b), pri) : pri;
   };
-
-  const skills = [];
-  for (const name of [...includedCentralNames].sort()) {
-    const dir = centralMap.get(name);
-    const copies = duplicateCopiesByCentral.get(name) || [];
-    const primaryProv = resolveSkillProvenance(dir, name, indexes, home);
-    const bestProv = copies.length && primaryProv.confidence !== 'high'
-      ? pickBestProvenance(primaryProv, copies.map(c => resolveSkillProvenance(c.dir, name, indexes, home)))
-      : primaryProv;
-    skills.push({
-      name,
-      location: 'central',
-      path: dir,
-      linkedPlatforms: linkedPlatformsBySkill.get(name) || [],
-      duplicateCopies: copies.map(c => c.root).sort(),
-      ...bestProv,
-    });
+  const skills = [
+    ...[...included].sort().map(name => { const dir = centralMap.get(name), copies = dupBy.get(name) || []; return { name, location: 'central', path: dir, linkedPlatforms: linkedBy.get(name) || [], duplicateCopies: copies.map(c => c.root).sort(), ...resolveWithExtras(dir, name, copies.map(c => c.dir)) }; }),
+    ...[...localMap.values()].sort((a, b) => a.name.localeCompare(b.name)).map(item => { const sortedRoots = [...item.platformRoots].sort(); return { name: item.name, location: 'platform', path: item.dir, platformRoot: sortedRoots[0], platformRoots: sortedRoots, platformMode: item.platformMode, duplicateCopies: [], ...resolveWithExtras(item.dir, item.name, item.extraDirs) }; }),
+  ];
+  const groupMap = new Map(), byConfidence = { high: 0, medium: 0, low: 0, unknown: 0 }; let duplicateCopyCount = 0;
+  for (const s of skills) {
+    byConfidence[s.confidence]++; duplicateCopyCount += s.location === 'central' ? s.duplicateCopies.length : Math.max(0, s.platformRoots.length - 1);
+    const key = s.confidence === 'unknown' ? '__unknown__' : (s.repo?.toLowerCase() || s.owner?.toLowerCase() || s.installUrl?.toLowerCase() || '__unknown__'), g = groupMap.get(key);
+    if (!g) groupMap.set(key, { key, label: s.confidence === 'unknown' ? '未知（本地自建或手动安装）' : (s.repo || s.owner || s.installUrl), confidence: s.confidence, owner: s.owner, repo: s.repo, installUrl: s.installUrl, githubUrl: s.githubUrl, evidences: [s.evidence], skills: [s] });
+    else { if (CONF_RANK[s.confidence] < CONF_RANK[g.confidence]) g.confidence = s.confidence; g.installUrl ||= s.installUrl; g.githubUrl ||= s.githubUrl; g.repo ||= s.repo; if (!g.evidences.includes(s.evidence)) g.evidences.push(s.evidence); g.skills.push(s); }
   }
-  for (const item of [...platformLocalMap.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-    const sortedRoots = [...item.platformRoots].sort();
-    const primaryProv = resolveSkillProvenance(item.dir, item.name, indexes, home);
-    const bestProv = item.extraDirs.length && primaryProv.confidence !== 'high'
-      ? pickBestProvenance(primaryProv, item.extraDirs.map(d => resolveSkillProvenance(d, item.name, indexes, home)))
-      : primaryProv;
-    skills.push({
-      name: item.name,
-      location: 'platform',
-      path: item.dir,
-      platformRoot: sortedRoots[0],
-      platformRoots: sortedRoots,
-      platformMode: item.platformMode,
-      duplicateCopies: [],
-      ...bestProv,
-    });
-  }
-
-  const groupMap = new Map();
-  const byConfidence = { high: 0, medium: 0, low: 0, unknown: 0 };
-  let duplicateCopyCount = 0;
-  for (const skill of skills) {
-    byConfidence[skill.confidence]++;
-    duplicateCopyCount += skill.location === 'central'
-      ? skill.duplicateCopies.length
-      : Math.max(0, skill.platformRoots.length - 1);
-    const key = skill.confidence === 'unknown'
-      ? '__unknown__'
-      : (skill.repo?.toLowerCase() || skill.owner?.toLowerCase() || skill.installUrl?.toLowerCase() || '__unknown__');
-    const existing = groupMap.get(key);
-    if (!existing) {
-      groupMap.set(key, {
-        key,
-        label: skill.confidence === 'unknown'
-          ? '未知（本地自建或手动安装）'
-          : (skill.repo || skill.owner || skill.installUrl),
-        confidence: skill.confidence,
-        owner: skill.owner,
-        repo: skill.repo,
-        installUrl: skill.installUrl,
-        githubUrl: skill.githubUrl,
-        evidences: [skill.evidence],
-        skills: [skill],
-      });
-    } else {
-      if (CONFIDENCE_RANK[skill.confidence] < CONFIDENCE_RANK[existing.confidence]) {
-        existing.confidence = skill.confidence;
-      }
-      if (!existing.installUrl && skill.installUrl) existing.installUrl = skill.installUrl;
-      if (!existing.githubUrl && skill.githubUrl) existing.githubUrl = skill.githubUrl;
-      if (!existing.repo && skill.repo) existing.repo = skill.repo;
-      if (!existing.evidences.includes(skill.evidence)) existing.evidences.push(skill.evidence);
-      existing.skills.push(skill);
-    }
-  }
-
-  const groups = [...groupMap.values()]
-    .map(g => {
-      const groupDupCount = g.skills.reduce((sum, s) =>
-        sum + (s.location === 'central' ? s.duplicateCopies.length : Math.max(0, s.platformRoots.length - 1)),
-      0);
-      const githubUrl = g.repo && g.skills.length > 1
-        ? buildGitHubUrl(g.repo)
-        : (g.githubUrl || (g.repo ? buildGitHubUrl(g.repo) : null));
-      return { ...g, githubUrl, count: g.skills.length, duplicateCopyCount: groupDupCount };
-    })
-    .sort((a, b) =>
-      CONFIDENCE_RANK[a.confidence] - CONFIDENCE_RANK[b.confidence]
-      || b.count - a.count
-      || a.label.localeCompare(b.label)
-    );
-
-  return {
-    central: centralInfo.root,
-    centralExists: centralInfo.rootExists,
-    centralAnomaly: centralInfo.anomaly || null,
-    summary: {
-      total: skills.length,
-      centralCount: skills.filter(s => s.location === 'central').length,
-      platformLocalCount: skills.filter(s => s.location === 'platform').length,
-      duplicateCopyCount,
-      byConfidence,
-      groupCount: groups.length,
-    },
-    groups,
-    skills,
-    warnings: [...new Set(warnings)],
-  };
+  const groups = [...groupMap.values()].map(g => ({ ...g, count: g.skills.length, githubUrl: g.repo && g.skills.length > 1 ? buildGitHubUrl(g.repo) : (g.githubUrl || (g.repo ? buildGitHubUrl(g.repo) : null)), duplicateCopyCount: g.skills.reduce((sum, s) => sum + (s.location === 'central' ? s.duplicateCopies.length : Math.max(0, s.platformRoots.length - 1)), 0) })).sort((a, b) => CONF_RANK[a.confidence] - CONF_RANK[b.confidence] || b.count - a.count || a.label.localeCompare(b.label));
+  const conflicts = skills.filter(s => s.conflict).map(s => ({ skill: s.name, ...s.conflict }));
+  return { central: centralInfo.root, centralExists: centralInfo.rootExists, centralAnomaly: centralInfo.anomaly || null, summary: { total: skills.length, centralCount: skills.filter(s => s.location === 'central').length, platformLocalCount: skills.filter(s => s.location === 'platform').length, duplicateCopyCount, byConfidence, groupCount: groups.length, conflictCount: conflicts.length }, groups, skills, conflicts, warnings: [...new Set(warnings)], broken: { checked, broken: brokenLinks, warnings: brokenWarnings } };
 }

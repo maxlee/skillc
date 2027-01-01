@@ -8,10 +8,10 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { withLock, parseMounts, assertNoMounts } from '../src/safety.js';
-import { catalog, allAgentIds, suggestAgents, makePlan, applyPlan, makeRemovePlan, applyRemovePlan, platformRoots, brokenLink } from '../src/skills.js';
-import { parseGitHubRepo, parseFrontmatter, buildGitHubUrl, extractLicenseHolder, analyzeProvenance } from '../src/provenance.js';
-import { displayWidth, shortPath, renderBox, wrapTokens, renderGrid, renderTable, createTheme, shouldUseColor, stripAnsi } from '../src/ui.js';
+import { within, withLock, parseMounts, assertNoMounts } from '../src/safety.js';
+import { catalog, allAgentIds, suggestAgents, makePlan, applyPlan, makeRemovePlan, applyRemovePlan, platformRoots, brokenLink, inspectPlatforms } from '../src/skills.js';
+import { parseGitRepo, parseGitHubRepo, parseFrontmatter, buildGitHubUrl, buildRepoUrl, extractLicenseHolder, gitTreeSha, analyzeProvenance } from '../src/provenance.js';
+import { displayWidth, shortPath, renderBox, renderBar, truncateVisual, wrapTokens, renderGrid, renderTable, createTheme, shouldUseColor, stripAnsi } from '../src/ui.js';
 import { run } from '../src/cli.js';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -1049,4 +1049,134 @@ test('unknown agent errors suggest closest official IDs with paths', async t => 
   assert.deepEqual(suggestAgents('zzzzzz'), []);
   await assert.rejects(f.cli(['rm', 'minimax']), /未知 agent：minimax；你是不是想输入：minimax-code（~\/\.minimax\/skills）/);
   await assert.rejects(f.cli(['check', 'zzzzzz']), /未知 agent：zzzzzz；使用 --help 查看支持的平台。/);
+});
+
+test('counterexample regressions CE-1..CE-11 are permanently fixed', async t => {
+  const f = fixture(t);
+  // CE-2: within root slash
+  assert.equal(within('/a/b', '/'), true);
+  // CE-1: case-variant central dependency blocked on case-insensitive FS
+  const victim = path.join(f.target, 'victim');
+  fs.mkdirSync(victim);
+  const victimUpper = path.join(f.home, '.TRAE/skills/victim');
+  if (lexists(victimUpper)) {
+    fs.symlinkSync(victimUpper, path.join(f.central, 'dep-ci'));
+    await assert.rejects(f.cli(['sync', 'trae', '--yes']), /中央仓库依赖/);
+    fs.unlinkSync(path.join(f.central, 'dep-ci'));
+  }
+  // CE-3: legacy cleanup removes valid file symlinks and converges to 已清空
+  const codex = path.join(f.home, '.codex/skills');
+  const extNote = path.join(f.home, 'external-note.txt');
+  fs.mkdirSync(codex, { recursive: true });
+  fs.writeFileSync(extNote, 'preserve');
+  fs.symlinkSync(extNote, path.join(codex, 'file-sym'));
+  await f.cli(['sync', 'codex', '--yes']);
+  const codexInv = inspectPlatforms(f.home, ['codex'])[0];
+  assert.equal(codexInv.folders, 0);
+  assert.equal(codexInv.symlinks, 0);
+  assert.equal(fs.readFileSync(extNote, 'utf8'), 'preserve');
+  // CE-4: parseMounts rejects empty and handles macOS parentheses
+  assert.throws(() => parseMounts('   ', 'darwin'), /无法解析/);
+  assert.deepEqual(parseMounts('/dev/disk2 on /Volumes/Data (1) (apfs, local)', 'darwin'), ['/Volumes/Data (1)']);
+  // CE-6/7/8: UI narrow renderBar, renderBox, truncateVisual with ANSI
+  const theme = createTheme(true);
+  const bar = renderBar([{ count: 1, color: theme.green }, { count: 1, color: theme.cyan }, { count: 1, color: theme.yellow }, { count: 1, color: theme.gray }], 2, theme);
+  assert.equal(displayWidth(bar), 2);
+  const box = renderBox('非常非常非常长的标题超过宽度限制', ['ok'], theme, 16);
+  assert.equal(new Set(box.split('\n').map(displayWidth)).size, 1);
+  assert.equal(truncateVisual('abc', 0), '');
+  const truncAnsi = truncateVisual(theme.cyan('abcdefg'), 4);
+  assert.ok(displayWidth(truncAnsi) <= 4 && truncAnsi.includes('\x1b[36m') && truncAnsi.endsWith('\x1b[0m'));
+  // CE-9: parseFrontmatter BOM + inline comment + block scalar `---`
+  const fm = parseFrontmatter('\uFEFF---\nname: sk # note\ndesc: |\n  a\n  ---\n  b\n---\nREAL BODY');
+  assert.equal(fm.fields.name, 'sk');
+  assert.equal(fm.body, 'REAL BODY');
+  // CE-10: LICENSE beyond 2KB + NOTICE fallback
+  const noticeDir = path.join(f.home, 'notice-skill');
+  fs.mkdirSync(noticeDir);
+  fs.writeFileSync(path.join(noticeDir, 'NOTICE'), `${'line\n'.repeat(600)}Copyright 2027 Builder Labs\n`);
+  assert.equal(extractLicenseHolder(noticeDir), 'Builder Labs');
+});
+
+test('multi-source offline provenance: marketplaces, Trae, Cursor, Codex builtin, lock normalization, gitTreeSha, multi-forge & conflicts', async t => {
+  const f = fixture(t);
+  // Multi-forge URL parsing
+  assert.equal(parseGitRepo('git@gitlab.com:team/proj.git').host, 'gitlab.com');
+  assert.equal(buildRepoUrl('gitlab.com', 'team/proj', 'skills/a/SKILL.md', 'main'), 'https://gitlab.com/team/proj/-/tree/main/skills/a');
+  assert.equal(parseGitRepo('https://codeberg.org/u/r.git').host, 'codeberg.org');
+  assert.equal(parseGitRepo('https://gitee.com/u/r.git').host, 'gitee.com');
+
+  // Lockfile `::` normalization (stitch::demo matched by stitch-demo dir) + gitTreeSha renamed match
+  const stitchDir = path.join(f.central, 'stitch-demo');
+  const renamedDir = path.join(f.central, 'renamed-copy');
+  fs.mkdirSync(stitchDir);
+  fs.mkdirSync(renamedDir);
+  fs.writeFileSync(path.join(stitchDir, 'SKILL.md'), '---\nname: stitch::demo\n---\n');
+  fs.writeFileSync(path.join(renamedDir, 'SKILL.md'), 'unique-body-for-tree-hash');
+  const treeHash = gitTreeSha(renamedDir);
+  fs.writeFileSync(path.join(f.home, '.agents/.skill-lock.json'), JSON.stringify({
+    version: 3,
+    skills: {
+      'stitch::demo': { source: 'google-labs-code/stitch-skills', sourceType: 'github', sourceUrl: 'https://github.com/google-labs-code/stitch-skills.git' },
+      'orig-name': { source: 'hashorg/hashrepo', sourceType: 'github', skillFolderHash: treeHash },
+    },
+  }));
+
+  // Claude local marketplace (with README.md inside skills/ to verify CE-11) + directory bindings
+  const mktSkills = path.join(f.home, '.claude/plugins/marketplaces/m1/skills');
+  fs.mkdirSync(path.join(mktSkills, 'mkt-skill'), { recursive: true });
+  fs.writeFileSync(path.join(mktSkills, 'README.md'), 'not a dir');
+  fs.writeFileSync(path.join(mktSkills, 'mkt-skill/SKILL.md'), 'mkt-unique-content-123');
+  fs.mkdirSync(path.join(f.central, 'mkt-skill'));
+  fs.writeFileSync(path.join(f.home, '.claude/plugins/known_marketplaces.json'), JSON.stringify({
+    m1: { source: { source: 'github', repo: 'anthropics/skills' }, installLocation: path.join(f.home, '.claude/plugins/marketplaces/m1') },
+  }));
+  // Hash-matched skill copied under a different name
+  fs.mkdirSync(path.join(f.central, 'mkt-renamed'));
+  fs.writeFileSync(path.join(f.central, 'mkt-renamed/SKILL.md'), 'mkt-unique-content-123');
+
+  // Trae marketplaceSkills + Cursor plugin + Codex builtin
+  fs.mkdirSync(path.join(f.home, '.trae'), { recursive: true });
+  fs.writeFileSync(path.join(f.home, '.trae/skill-config.json'), JSON.stringify({ marketplaceSkills: { 'trae-sk': 'openai/skills/trae-sk' } }));
+  fs.mkdirSync(path.join(f.central, 'trae-sk'));
+  const curPlugin = path.join(f.home, '.cursor/plugins/local/mycur');
+  fs.mkdirSync(path.join(curPlugin, 'skills/cur-sk'), { recursive: true });
+  fs.writeFileSync(path.join(curPlugin, 'plugin.json'), JSON.stringify({ repository: 'https://github.com/cursor-org/cur-repo.git' }));
+  fs.mkdirSync(path.join(f.central, 'cur-sk'));
+  fs.mkdirSync(path.join(f.central, '.system'));
+  fs.writeFileSync(path.join(f.central, '.system/.codex-system-skills.marker'), '');
+
+  // Conflict: lock says repo A, frontmatter says repo B
+  fs.mkdirSync(path.join(f.central, 'conflict-sk'));
+  fs.writeFileSync(path.join(f.central, 'conflict-sk/SKILL.md'), '---\nname: conflict-sk\nrepo: other-org/other-repo\n---\n');
+  const lock = JSON.parse(fs.readFileSync(path.join(f.home, '.agents/.skill-lock.json'), 'utf8'));
+  lock.skills['conflict-sk'] = { source: 'primary-org/primary-repo', sourceType: 'github' };
+  fs.writeFileSync(path.join(f.home, '.agents/.skill-lock.json'), JSON.stringify(lock));
+
+  // CE-5: two-hop central symlink + platform-local external symlink
+  const extRepo = path.join(f.home, 'ext-repo');
+  fs.mkdirSync(path.join(extRepo, 'two-hop'), { recursive: true });
+  fs.symlinkSync(path.join(extRepo, 'two-hop'), path.join(f.central, 'two-hop'));
+  fs.symlinkSync(path.join(f.central, 'two-hop'), path.join(f.target, 'two-hop'));
+  const extLocal = path.join(f.home, 'ext-local');
+  fs.mkdirSync(extLocal);
+  fs.symlinkSync(extLocal, path.join(f.target, 'plat-sym'));
+
+  const rep = analyzeProvenance(f.home);
+  const byName = Object.fromEntries(rep.skills.map(s => [s.name, s]));
+  assert.equal(byName['stitch-demo'].repo, 'google-labs-code/stitch-skills');
+  assert.equal(byName['renamed-copy'].repo, 'hashorg/hashrepo');
+  assert.equal(byName['mkt-skill'].repo, 'anthropics/skills');
+  assert.equal(byName['mkt-renamed'].evidence, 'skill-hash');
+  assert.equal(byName['mkt-renamed'].repo, 'anthropics/skills');
+  assert.equal(byName['trae-sk'].repo, 'openai/skills');
+  assert.equal(byName['cur-sk'].repo, 'cursor-org/cur-repo');
+  assert.equal(byName['.system'].repo, 'openai/codex');
+  assert.ok(byName['two-hop'].linkedPlatforms.includes(f.target));
+  assert.equal(byName['plat-sym'].location, 'platform');
+  assert.ok(byName['conflict-sk'].conflict);
+  assert.equal(rep.conflicts.length, 1);
+
+  await f.cli(['check']);
+  assert.match(f.output.join('\n'), /多源仓库冲突/);
 });

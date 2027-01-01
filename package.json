@@ -1,6 +1,6 @@
 {
   "name": "skillc",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Clean scattered AI agent skills, manage per-skill symlinks, and inspect skill provenance",
   "type": "module",
   "bin": {
@@ -21,7 +21,8 @@
   ],
   "license": "UNLICENSED",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
+    "bench": "node scripts/bench.js",
     "start": "node bin/skillc.js"
   }
 }
