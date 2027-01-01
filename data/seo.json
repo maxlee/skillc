@@ -1,0 +1,60 @@
+{
+  "siteUrl": "https://maxlee.github.io/skillc",
+  "repoUrl": "https://github.com/maxlee/skillc",
+  "issuesUrl": "https://github.com/maxlee/skillc/issues",
+  "npmUrl": "https://www.npmjs.com/package/skillc",
+  "version": "0.1.1",
+  "author": "maxlee",
+  "lastmod": "2027-01-01",
+  "defaultLocale": "zh-Hans",
+  "locales": {
+    "zh-Hans": {
+      "path": "/",
+      "canonical": "https://maxlee.github.io/skillc/",
+      "ogLocale": "zh_CN",
+      "ogLocaleAlternate": "en_US",
+      "title": "skillc — AI Skills 管理工具，统一软链同步与离线溯源",
+      "description": "skillc 是零依赖本地 AI Skills 管理工具，以 ~/.agents/skills/ 为中央仓库，为 Claude Code、Trae 等 79 个 AI 编程平台同步软链、清理 Cursor 与 OpenCode 历史残留，并离线检查来源与失效链接。",
+      "ogImage": "https://maxlee.github.io/skillc/og-image.png",
+      "ogImageAlt": "skillc — 本地 AI Skills 管理工具，支持 79 个 AI 编程平台，零依赖",
+      "keywords": {
+        "primary": "AI Skills 管理工具",
+        "secondary": [
+          "AI 编程工具 Skills 同步",
+          "~/.agents/skills 软链接",
+          "AI Agent 技能离线溯源",
+          "失效软链接清理"
+        ],
+        "longTail": [
+          "Claude Code Cursor Skills 统一管理",
+          "OpenCode Codex 历史 Skills 目录清理",
+          "npx skillc 本地技能盘点"
+        ]
+      }
+    },
+    "en": {
+      "path": "/en/",
+      "canonical": "https://maxlee.github.io/skillc/en/",
+      "ogLocale": "en_US",
+      "ogLocaleAlternate": "zh_CN",
+      "title": "skillc — Local AI Agent Skills Manager & Symlink CLI",
+      "description": "Manage AI agent skills in ~/.agents/skills/. Symlink Claude Code & Trae, clean Cursor, Codex & OpenCode leftovers, and audit provenance across 79 tools.",
+      "ogImage": "https://maxlee.github.io/skillc/og-image-en.png",
+      "ogImageAlt": "skillc — Local AI agent skills manager and symlink CLI for 79 coding tools",
+      "keywords": {
+        "primary": "AI agent skills manager",
+        "secondary": [
+          "central ~/.agents/skills symlink CLI",
+          "sync AI coding agent skills",
+          "offline skill provenance audit",
+          "clean broken skill symlinks"
+        ],
+        "longTail": [
+          "manage Claude Code Cursor Codex skills in one folder",
+          "symlink ~/.agents/skills across 79 AI tools",
+          "zero-dependency Node.js skills CLI"
+        ]
+      }
+    }
+  }
+}

@@ -1,304 +1,80 @@
 (function () {
   "use strict";
 
+  var BASE_PATH = document.documentElement.dataset.basePath || "./";
+  var PAGE_LANG = document.documentElement.lang === "en" ? "en" : "zh-Hans";
+
   var INSTALL_COMMANDS = {
     npx: "npx skillc",
+    bunx: "bunx skillc",
     npm: "npm install -g skillc",
     pnpm: "pnpm dlx skillc",
   };
 
-  var I18N = {
+  var COPY = {
     "zh-Hans": {
-      skip: "跳至正文",
-      "nav.menu": "菜单",
-      "nav.close": "关闭",
-      "nav.overview": "概览",
-      "nav.how": "原理",
-      "nav.start": "上手",
-      "nav.commands": "命令",
-      "nav.safety": "安全与溯源",
-      "nav.platforms": "平台列表",
-      "ctrl.theme": "主题",
-      "ctrl.lang": "语言",
-      "btn.copy": "复制",
-      "btn.copied": "已复制",
-      "btn.copyCmd": "复制命令",
-      "hero.announcement": "79 个 AI 平台 · 零依赖 · Node >= 22",
-      "hero.title": "统一管理各 AI 编程工具中的本地 Skills",
-      "hero.lead":
-        "以 <code>~/.agents/skills/</code> 为唯一中央仓库，为独立目录平台逐项创建软链接，清理已原生兼容平台的历史残留目录，并支持离线分析技能来源与失效软链接。",
-      "hero.cta": "查看命令",
-      "wb.mode.readonly": "只读",
-      "wb.mode.preview": "预览（未写入）",
-      "wb.mode.clean": "仅删失效链接",
-      "wb.note.inventory": "只读扫描中央仓库及本地已发现平台目录，统计直接子项（文件夹与软链接），不修改任何文件。",
-      "wb.note.check": "纯离线分析，零网络请求。支持传入指定平台 ID 或追加 --json 输出结构化报告。",
-      "wb.note.sync": "仅展示将删除的旧残留与将建立的软链接，标注 [中央无同名] 提醒独有目录；不建运行锁、不写入文件。",
-      "wb.note.broken": "仅移除指向不存在目标的失效软链接，保留有效软链接、真实目录与普通文件，自动执行无需确认。",
-      "how.label": "工作原理",
-      "how.lead":
-        "<strong>一个中央目录，三类平台策略。</strong>不再在每个编辑器目录中复制同一份技能。<code>skillc</code> 只读取 <code>~/.agents/skills/</code>，按平台是否原生读取中央仓库执行对应操作。",
-      "how.tree.central": "# 中央仓库（唯一维护位置）",
-      "how.tree.link": "# mode: link（逐项软链）",
-      "how.tree.legacy": "# mode: legacy（仅清理旧残留）",
-      "mode.link.name": "同步链接 (link)",
-      "mode.link.count": "23 个目录",
-      "mode.link.desc":
-        "平台仅读取自身目录（如 Claude Code、Trae、Antigravity、Continue）。同步时清理旧子项并逐项建立指向中央仓库的软链接。",
-      "mode.legacy.name": "历史遗留 (legacy)",
-      "mode.legacy.count": "46 个目录",
-      "mode.legacy.desc":
-        "平台已原生支持读取 ~/.agents/skills/（如 Cursor、Codex、OpenCode、Windsurf）。同步时仅移除旧残留，不重建冗余软链接。",
-      "mode.central.name": "原生中央 & 仅项目级",
-      "mode.central.count": "7 + 2 个平台",
-      "mode.central.desc":
-        "Zed、Warp、Kimi Code CLI 等 7 个平台直接读取中央仓库；eve 与 promptscript 仅项目级，均无需额外同步。",
-      "stat.platforms": "内置平台 ID",
-      "stat.deps": "运行时第三方依赖",
-      "stat.node": "最低 Node.js 版本",
-      "stat.offline": "离线体检无网络请求",
-      "start.label": "快速上手",
-      "start.lead":
-        "首次运行建议按以下三步操作。无需全局安装，直接通过 npx 运行即可；删除前始终先预览完整变更列表。",
-      "start.s1.title": "只读盘点本机目录",
-      "start.s1.desc":
-        "扫描中央仓库及本机已安装的 AI 平台目录，列出模式、文件夹数、软链接数与目录状态，不修改任何文件。",
-      "start.s2.title": "预览同步计划",
-      "start.s2.desc":
-        "查看待清理的旧目录、待建立的软链接，以及标有 [中央无同名] 的独有目录。不写入文件、不创建运行锁。",
-      "start.s3.title": "确认后执行同步",
-      "start.s3.desc":
-        "核对无误后运行同步并手动输入 DELETE 确认。脚本或非交互终端需显式传入 --yes 参数。",
-      "cmd.label": "命令与选项",
-      "cmd.lead":
-        "所有子命令均可传入一个或多个官方平台 ID；输入错误时自动给出相近平台名称建议。",
-      "cmd.th.command": "命令",
-      "cmd.th.desc": "说明",
-      "cmd.th.effect": "文件影响",
-      "cmd.r1": "盘点中央仓库及所有本地已发现的平台目录",
-      "cmd.r2": "离线检查技能来源、散落副本与失效软链接",
-      "cmd.r3": "同步独立目录平台软链，清理历史遗留目录残留",
-      "cmd.r4": "清空指定平台的 Skills 内容，不重建软链",
-      "cmd.r5": "仅删除各平台失效的软链接，保留真实目录与有效链接",
-      "badge.readonly": "只读",
-      "badge.mutate": "会修改",
-      "badge.link": "同步链接",
-      "badge.legacy": "历史遗留",
-      "badge.central": "原生中央",
-      "badge.project": "仅项目级",
-      "opt.heading": "常用选项",
-      "opt.dryrun": "仅预览变更计划，不写入文件、不建运行锁（适用于 sync、rm）。",
-      "opt.yes": "跳过 DELETE 交互确认，非 TTY 必传；不能与 --dry-run 同用。",
-      "opt.broken": "仅清理失效软链接，自动执行无需确认（适用于 rm）。",
-      "opt.json": "输出纯净 JSON 报告，便于脚本或 CI 流水线处理（适用于 check）。",
-      "opt.help": "显示帮助信息及全部内置支持平台 ID 列表。",
-      "opt.version": "输出当前 CLI 版本号（0.1.1）。",
-      "safety.label": "安全与离线溯源",
-      "safety.lead":
-        "删除操作不可逆，因此每一次清理都会先校验文件身份快照、依赖路径和挂载边界，任何异常都立即中止。",
-      "feat.f1.title": "独占运行锁与信号清理",
-      "feat.f1.desc":
-        "写入前以 O_EXCL 模式创建 ~/.agents/.skillc.lock（权限 0600），记录 PID 与启动时间，并在 SIGINT/SIGTERM 中断时自动释放。",
-      "feat.f2.title": "快照校验与挂载点拦截",
-      "feat.f2.desc":
-        "逐项记录 dev、ino、mode、size、mtime 与 ctime，删除前二次比对目录树。同时解析 /sbin/mount 或 /proc/self/mountinfo，拒绝跨挂载点清理。",
-      "feat.f3.title": "中央仓库依赖追踪",
-      "feat.f3.desc":
-        "沿软链接最多追踪 40 层并兼容大小写不敏感文件系统。若中央仓库直接或间接指向待删除项，立即停止处理防止误删源目录。",
-      "feat.f4.title": "四级离线来源溯源",
-      "feat.f4.desc":
-        "零网络请求聚合 skill-lock、Git remote、插件清单、SKILL.md SHA-256 与 Git tree SHA-1，输出高 / 中 / 低 / 未知置信度及多源仓库冲突告警。",
-      "feat.f5.title": "保留根目录与普通文件",
-      "feat.f5.desc":
-        "所有修改操作仅处理 skills/ 下的直接子目录与软链接，保留根目录本身及普通文件。父目录若为软链接也会直接拒绝。",
-      "feat.f6.title": "JSON 报告与平台纠错",
-      "feat.f6.desc":
-        "check --json 输出结构化分组、散落副本、冲突项与失效链接数组；传入未知平台 ID 时自动给出编辑距离相近的官方 ID 建议。",
-      "plat.label": "支持的平台",
-      "plat.lead":
-        "数据同步自 <code>agents.json</code>（参考 <a href=\"https://github.com/vercel-labs/skills\" target=\"_blank\" rel=\"noopener noreferrer\">vercel-labs/skills</a>）。点击任意 CLI ID 即可复制对应命令。",
-      "plat.filter.all": "全部 (79)",
-      "plat.filter.link": "同步链接 (23 目录)",
-      "plat.filter.legacy": "历史遗留 (46 目录)",
-      "plat.filter.central": "原生中央 (7)",
-      "plat.filter.project": "仅项目级 (2)",
-      "plat.search.placeholder": "搜索平台名称、CLI ID 或目录路径...",
-      "plat.th.name": "平台名称",
-      "plat.th.id": "CLI ID",
-      "plat.th.path": "全局目录 / 项目路径",
-      "plat.th.mode": "模式",
-      "plat.loading": "正在读取平台清单...",
-      "plat.error": "无法加载 data/agents.json，请确认静态文件已正确部署。",
-      "plat.empty": "未找到匹配的平台。",
-      "plat.expand": "展开全部",
-      "plat.collapse": "收起列表",
-      "plat.source":
-        "数据文件：<a href=\"./data/agents.json\" target=\"_blank\" rel=\"noopener noreferrer\">data/agents.json</a> · 校验日期 2027-01-01",
-      "plat.status.tpl": "显示 {shown} / {total} 项",
-      "plat.status.copied": "已复制：{cmd}",
-      "plat.projectPrefix": "项目级：",
-      "ready.label": "开始使用",
-      "ready.lead":
-        "一条命令盘点全部本地平台目录，不改写中央仓库，无任何运行时依赖。",
-      "ready.cta": "复制 npx skillc",
-      "ready.readme": "阅读 README ↗",
-      "footer.copy": "零依赖本地 CLI · macOS / Linux",
-      "doc.title": "skillc — 统一管理本地 AI Agent Skills",
+      menu: "菜单",
+      close: "关闭",
+      copy: "复制",
+      copied: "已复制",
+      copyCmd: "复制命令",
+      readonly: "只读",
+      preview: "预览（未写入）",
+      clean: "仅删失效链接",
+      noteInventory: "只读扫描中央仓库及本地已发现平台目录，不修改任何文件。",
+      noteCheck: "纯离线分析，零网络请求；追加 --json 可输出结构化报告。",
+      noteSync: "预览待清理残留与待建软链，标注 [中央无同名] 提醒独有目录。",
+      noteBroken: "仅删除失效软链，保留有效软链、真实目录与普通文件。",
+      badgeLink: "同步链接",
+      badgeLegacy: "历史遗留",
+      badgeCentral: "原生中央",
+      badgeProject: "仅项目级",
+      expand: "展开全部",
+      collapse: "收起列表",
+      empty: "未找到匹配的平台。",
+      statusTpl: "显示 {shown} / {total} 项",
+      statusCopied: "已复制：{cmd}",
+      projectPrefix: "项目级：",
     },
     en: {
-      skip: "Skip to content",
-      "nav.menu": "Menu",
-      "nav.close": "Close",
-      "nav.overview": "Overview",
-      "nav.how": "How it works",
-      "nav.start": "Get started",
-      "nav.commands": "Commands",
-      "nav.safety": "Safety",
-      "nav.platforms": "Platforms",
-      "ctrl.theme": "Theme",
-      "ctrl.lang": "Lang",
-      "btn.copy": "Copy",
-      "btn.copied": "Copied",
-      "btn.copyCmd": "Copy cmd",
-      "hero.announcement": "79 AI coding agent IDs · Zero dependencies · Node.js >= 22",
-      "hero.title": "Keep local AI agent skills in one central place",
-      "hero.lead":
-        "Maintain skills once in <code>~/.agents/skills/</code>. <code>skillc</code> creates per-skill symlinks for standalone agent directories, cleans leftover legacy folders, and checks skill provenance offline.",
-      "hero.cta": "View commands",
-      "wb.mode.readonly": "read-only",
-      "wb.mode.preview": "dry-run (no writes)",
-      "wb.mode.clean": "broken links only",
-      "wb.note.inventory":
-        "Read-only scan of the central store and detected local platform directories. Counts direct subdirectories and symlinks without modifying files.",
-      "wb.note.check":
-        "Strictly offline with zero network calls. Pass platform IDs to scope the scan or append --json for scripting and CI.",
-      "wb.note.sync":
-        "Prints every leftover folder to delete and every symlink to create, flagging [中央无同名] entries unique to a platform. No lock or writes.",
-      "wb.note.broken":
-        "Removes only dangling symlinks. Leaves valid symlinks, real directories, and regular files untouched without asking for DELETE.",
-      "how.label": "How it works",
-      "how.lead":
-        "<strong>One central store, three directory modes.</strong> Stop duplicating skill folders across editors. <code>skillc</code> reads <code>~/.agents/skills/</code> and applies only the action each platform needs.",
-      "how.tree.central": "# central store (single source of truth)",
-      "how.tree.link": "# mode: link (per-skill symlinks)",
-      "how.tree.legacy": "# mode: legacy (clean leftovers only)",
-      "mode.link.name": "Symlinked (link)",
-      "mode.link.count": "23 directories",
-      "mode.link.desc":
-        "Platforms that only read their own folder (Claude Code, Trae, Antigravity, Continue). sync removes old items and links each central skill.",
-      "mode.legacy.name": "Legacy (legacy)",
-      "mode.legacy.count": "46 directories",
-      "mode.legacy.desc":
-        "Platforms that now read ~/.agents/skills/ natively (Cursor, Codex, OpenCode, Windsurf). sync removes stale leftovers without adding redundant links.",
-      "mode.central.name": "Central & project-only",
-      "mode.central.count": "7 + 2 agents",
-      "mode.central.desc":
-        "Seven agents including Zed, Warp, and Kimi Code CLI read ~/.agents/skills/ directly. eve and promptscript are project-only.",
-      "stat.platforms": "Built-in agent IDs",
-      "stat.deps": "Runtime dependencies",
-      "stat.node": "Minimum Node.js",
-      "stat.offline": "Offline provenance",
-      "start.label": "Get started",
-      "start.lead":
-        "Run directly with npx and no global install. Always preview changes before confirming deletions.",
-      "start.s1.title": "Inspect local directories",
-      "start.s1.desc":
-        "Scan ~/.agents/skills/ and detected platform directories to see mode, folder count, symlink count, and current status. Read-only.",
-      "start.s2.title": "Preview the sync plan",
-      "start.s2.desc":
-        "Review every folder marked for removal, every symlink to be created, and any platform-only items. Creates no lockfile and writes nothing.",
-      "start.s3.title": "Confirm and run sync",
-      "start.s3.desc":
-        "Type DELETE interactively to execute. For scripts or non-TTY shells, pass --yes explicitly.",
-      "cmd.label": "Commands & options",
-      "cmd.lead":
-        "Pass one or more official platform IDs to any subcommand. Typos return close ID suggestions automatically.",
-      "cmd.th.command": "Command",
-      "cmd.th.desc": "Description",
-      "cmd.th.effect": "File access",
-      "cmd.r1": "List the central store and every detected local platform directory",
-      "cmd.r2": "Offline report of skill origins, duplicate copies, and broken symlinks",
-      "cmd.r3": "Symlink standalone platforms and clean leftover legacy directories",
-      "cmd.r4": "Empty skills inside target platforms without rebuilding symlinks",
-      "cmd.r5": "Delete only broken symlinks while preserving real directories and valid links",
-      "badge.readonly": "read-only",
-      "badge.mutate": "mutates",
-      "badge.link": "link",
-      "badge.legacy": "legacy",
-      "badge.central": "central",
-      "badge.project": "project-only",
-      "opt.heading": "Common flags",
-      "opt.dryrun": "Preview the plan without writing files or taking a lock (sync, rm).",
-      "opt.yes": "Skip interactive DELETE prompt, required in non-TTY runs. Cannot combine with --dry-run.",
-      "opt.broken": "Remove only broken symlinks; runs automatically without confirmation (rm).",
-      "opt.json": "Output raw JSON for scripts and CI pipelines (check).",
-      "opt.help": "Print usage instructions and all built-in platform IDs.",
-      "opt.version": "Print the current CLI version (0.1.1).",
-      "safety.label": "Safety & provenance",
-      "safety.lead":
-        "Deletions are permanent, so every mutating run verifies file snapshots, symlink dependencies, and mount boundaries first.",
-      "feat.f1.title": "Exclusive lockfile & signal cleanup",
-      "feat.f1.desc":
-        "Acquires ~/.agents/.skillc.lock with O_EXCL (mode 0600), records PID and start time, and releases cleanly on SIGINT/SIGTERM.",
-      "feat.f2.title": "Tree snapshots & mount-point guard",
-      "feat.f2.desc":
-        "Records dev, ino, mode, size, mtime, and ctime and re-checks the entire tree before unlinking. Parses /sbin/mount or /proc/self/mountinfo to block mount points.",
-      "feat.f3.title": "Central dependency tracing",
-      "feat.f3.desc":
-        "Traces up to 40 symlink hops with case-insensitive FS awareness. Aborts immediately if the central store depends on any doomed path.",
-      "feat.f4.title": "Four-tier offline provenance",
-      "feat.f4.desc":
-        "Combines skill-lock, Git remotes, plugin manifests, SKILL.md SHA-256, and Git tree SHA-1 with zero network requests and flags multi-repo conflicts.",
-      "feat.f5.title": "Preserves root & regular files",
-      "feat.f5.desc":
-        "Only touches direct subdirectories and symlinks inside skills/. Refuses to operate if a parent directory is a symlink.",
-      "feat.f6.title": "JSON output & typo suggestions",
-      "feat.f6.desc":
-        "check --json emits grouped provenance, duplicate copies, conflicts, and broken links. Unknown agent IDs suggest close valid names.",
-      "plat.label": "Supported platforms",
-      "plat.lead":
-        "Loaded live from <code>agents.json</code> (sourced from <a href=\"https://github.com/vercel-labs/skills\" target=\"_blank\" rel=\"noopener noreferrer\">vercel-labs/skills</a>). Click any CLI ID to copy its command.",
-      "plat.filter.all": "All (79)",
-      "plat.filter.link": "Link (23 dirs)",
-      "plat.filter.legacy": "Legacy (46 dirs)",
-      "plat.filter.central": "Central (7)",
-      "plat.filter.project": "Project-only (2)",
-      "plat.search.placeholder": "Filter by agent name, CLI ID, or path...",
-      "plat.th.name": "Agent",
-      "plat.th.id": "CLI ID",
-      "plat.th.path": "Global / project path",
-      "plat.th.mode": "Mode",
-      "plat.loading": "Loading platform catalog...",
-      "plat.error": "Failed to load data/agents.json. Verify static deployment assets.",
-      "plat.empty": "No matching platforms found.",
-      "plat.expand": "Show all",
-      "plat.collapse": "Show fewer",
-      "plat.source":
-        "Catalog: <a href=\"./data/agents.json\" target=\"_blank\" rel=\"noopener noreferrer\">data/agents.json</a> · Checked 2027-01-01",
-      "plat.status.tpl": "Showing {shown} of {total}",
-      "plat.status.copied": "Copied: {cmd}",
-      "plat.projectPrefix": "project: ",
-      "ready.label": "Ready to clean up",
-      "ready.lead":
-        "Run one read-only scan across your local agent folders. Leaves ~/.agents/skills/ untouched with zero runtime dependencies.",
-      "ready.cta": "Copy npx skillc",
-      "ready.readme": "Read README ↗",
-      "footer.copy": "Zero-dependency local CLI · macOS / Linux",
-      "doc.title": "skillc — Unified local AI agent skill manager",
+      menu: "Menu",
+      close: "Close",
+      copy: "Copy",
+      copied: "Copied",
+      copyCmd: "Copy cmd",
+      readonly: "read-only",
+      preview: "dry-run (no writes)",
+      clean: "broken links only",
+      noteInventory: "Read-only scan of the central store and detected local platform directories.",
+      noteCheck: "Strictly offline with zero network calls; append --json for scripts and CI.",
+      noteSync: "Previews every removal and symlink, flagging [中央无同名] unique folders.",
+      noteBroken: "Removes only dangling symlinks; valid links and real directories stay intact.",
+      badgeLink: "link",
+      badgeLegacy: "legacy",
+      badgeCentral: "central",
+      badgeProject: "project-only",
+      expand: "Show all",
+      collapse: "Show fewer",
+      empty: "No matching platforms found.",
+      statusTpl: "Showing {shown} of {total}",
+      statusCopied: "Copied: {cmd}",
+      projectPrefix: "project: ",
     },
   };
+
+  var c = COPY[PAGE_LANG];
 
   /* Authentic ANSI terminal samples matching src/cli.js and src/ui.js with crisp CSS boxes */
   var WORKBENCH = {
     inventory: {
       cmd: "skillc",
       tone: "readonly",
-      modeKey: "wb.mode.readonly",
-      noteKey: "wb.note.inventory",
+      modeText: c.readonly,
+      noteText: c.noteInventory,
       html: [
         '<div class="term-box">',
         '  <span class="term-box-title">skillc · 本地平台 Skills 盘点</span>',
-        '  <dl class="term-kv" style="margin:0">',
+        '  <dl class="term-kv">',
         '    <dt>中央仓库</dt><dd><span class="t-bold">~/.agents/skills</span>  <span class="t-green">24 个技能</span></dd>',
         '    <dt>发现平台</dt><dd>6 个 <span class="t-dim">（3 个同步链接 · 3 个历史遗留）</span></dd>',
         '  </dl>',
@@ -320,12 +96,12 @@
     check: {
       cmd: "skillc check",
       tone: "readonly",
-      modeKey: "wb.mode.readonly",
-      noteKey: "wb.note.check",
+      modeText: c.readonly,
+      noteText: c.noteCheck,
       html: [
         '<div class="term-box">',
         '  <span class="term-box-title">skillc check · 技能来源与健康检查</span>',
-        '  <dl class="term-kv" style="margin:0">',
+        '  <dl class="term-kv">',
         '    <dt>中央仓库</dt><dd><span class="t-bold">~/.agents/skills</span>  <span class="t-green">24 个技能</span></dd>',
         '    <dt>扫描统计</dt><dd>26 个唯一技能<span class="t-dim">（中央 24 · 仅平台 2）</span> · <span class="t-yellow">3 份散落副本</span></dd>',
         '    <dt>失效链接</dt><dd><span class="t-red-b">2 个</span><span class="t-dim">（分布于 1 个平台）</span></dd>',
@@ -346,12 +122,12 @@
     sync: {
       cmd: "skillc sync --dry-run",
       tone: "preview",
-      modeKey: "wb.mode.preview",
-      noteKey: "wb.note.sync",
+      modeText: c.preview,
+      noteText: c.noteSync,
       html: [
         '<div class="term-box">',
         '  <span class="term-box-title">skillc sync --dry-run · 同步预览</span>',
-        '  <dl class="term-kv" style="margin:0">',
+        '  <dl class="term-kv">',
         '    <dt>中央仓库</dt><dd><span class="t-bold">~/.agents/skills</span>  <span class="t-dim">（保留原内容）</span></dd>',
         '    <dt>涉及平台</dt><dd>共 6 个目录，3 个待处理</dd>',
         '  </dl>',
@@ -372,8 +148,8 @@
     broken: {
       cmd: "skillc rm --broken",
       tone: "clean",
-      modeKey: "wb.mode.clean",
-      noteKey: "wb.note.broken",
+      modeText: c.clean,
+      noteText: c.noteBroken,
       html: [
         '<div><span class="t-green">✓</span> 已清理失效软链接（共检查 6 个平台，移除 2 个）</div>',
         '<pre class="wb-pre">  <span class="t-bold">~/.trae/skills</span> <span class="t-dim">(2)</span>',
@@ -385,23 +161,14 @@
   };
 
   var state = {
-    lang: "zh-Hans",
     theme: "system",
     wb: "inventory",
     filter: "all",
     query: "",
     expanded: false,
-    platforms: [],
-    loaded: false,
-    loadError: false,
     copiedNotice: "",
     copyTimer: null,
   };
-
-  function t(key) {
-    var dict = I18N[state.lang] || I18N["zh-Hans"];
-    return dict[key] !== undefined ? dict[key] : (I18N["zh-Hans"][key] || key);
-  }
 
   function applyTheme(mode) {
     state.theme = mode === "light" || mode === "dark" ? mode : "system";
@@ -458,14 +225,13 @@
 
   function flashButton(btn, labelText) {
     if (!btn) return;
-    var prevText = btn.dataset.origLabel || btn.textContent;
-    if (!btn.dataset.origLabel) btn.dataset.origLabel = prevText;
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
     if (btn._copyTimer) clearTimeout(btn._copyTimer);
     btn.dataset.copied = "true";
-    btn.textContent = labelText || t("btn.copied");
+    btn.textContent = labelText || c.copied;
     btn._copyTimer = setTimeout(function () {
       delete btn.dataset.copied;
-      btn.textContent = btn.dataset.i18n ? t(btn.dataset.i18n) : (btn.dataset.origLabel || prevText);
+      btn.textContent = btn.dataset.origLabel;
       btn._copyTimer = null;
     }, 1500);
   }
@@ -478,10 +244,10 @@
     var chipEl = document.getElementById("wb-mode-chip");
     if (cmdEl) cmdEl.textContent = item.cmd;
     if (outEl) outEl.innerHTML = item.html;
-    if (noteEl) noteEl.textContent = t(item.noteKey);
+    if (noteEl) noteEl.textContent = item.noteText;
     if (chipEl) {
       chipEl.dataset.tone = item.tone;
-      chipEl.textContent = t(item.modeKey);
+      chipEl.textContent = item.modeText;
     }
 
     var tabs = document.querySelectorAll("[data-wb]");
@@ -490,242 +256,123 @@
     }
   }
 
-  function modeBadgeClass(mode) {
-    if (mode === "link") return "badge is-link";
-    if (mode === "legacy") return "badge is-legacy";
-    if (mode === "central") return "badge is-central";
-    return "badge";
-  }
-
-  function modeBadgeLabel(mode) {
-    if (mode === "link") return t("badge.link");
-    if (mode === "legacy") return t("badge.legacy");
-    if (mode === "central") return t("badge.central");
-    return t("badge.project");
-  }
-
-  function getFilteredPlatforms() {
-    var q = state.query.trim().toLowerCase();
-    return state.platforms.filter(function (row) {
-      if (state.filter !== "all" && row.mode !== state.filter) return false;
-      if (!q) return true;
-      var haystack = (
-        row.agents +
-        " " +
-        row.ids.join(" ") +
-        " " +
-        row.path
-      ).toLowerCase();
-      return haystack.indexOf(q) !== -1;
-    });
-  }
-
-  function renderPlatforms() {
+  function setupPreRenderedPlatforms() {
     var tbody = document.getElementById("platform-tbody");
     var statusEl = document.getElementById("platform-status");
     var toggleBtn = document.getElementById("platform-toggle-btn");
+    var searchInput = document.getElementById("platform-search");
+    var filterTabs = document.querySelectorAll("[data-filter]");
     if (!tbody || !statusEl || !toggleBtn) return;
 
-    tbody.textContent = "";
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll("tr[data-mode]"));
+    var limit = 10;
 
-    if (state.loadError) {
-      var errTr = document.createElement("tr");
-      errTr.className = "empty-row";
-      var errTd = document.createElement("td");
-      errTd.colSpan = 4;
-      errTd.textContent = t("plat.error");
-      errTr.appendChild(errTd);
-      tbody.appendChild(errTr);
-      statusEl.textContent = t("plat.error");
-      toggleBtn.hidden = true;
-      return;
-    }
-
-    if (!state.loaded) {
-      var loadTr = document.createElement("tr");
-      loadTr.className = "empty-row";
-      var loadTd = document.createElement("td");
-      loadTd.colSpan = 4;
-      loadTd.textContent = t("plat.loading");
-      loadTr.appendChild(loadTd);
-      tbody.appendChild(loadTr);
-      statusEl.textContent = t("plat.loading");
-      toggleBtn.hidden = true;
-      return;
-    }
-
-    var filtered = getFilteredPlatforms();
-    var isSearching = state.query.trim().length > 0 || state.filter !== "all";
-    var limit = 16;
-    var showAll = state.expanded || isSearching || filtered.length <= limit;
-    var visible = showAll ? filtered : filtered.slice(0, limit);
-
-    if (filtered.length === 0) {
-      var emptyTr = document.createElement("tr");
-      emptyTr.className = "empty-row";
-      var emptyTd = document.createElement("td");
-      emptyTd.colSpan = 4;
-      emptyTd.textContent = t("plat.empty");
-      emptyTr.appendChild(emptyTd);
-      tbody.appendChild(emptyTr);
-    } else {
-      var frag = document.createDocumentFragment();
-      visible.forEach(function (row) {
-        var tr = document.createElement("tr");
-
-        var nameTd = document.createElement("td");
-        nameTd.className = "platform-name";
-        nameTd.textContent = row.agents;
-
-        var idTd = document.createElement("td");
-        var idList = document.createElement("div");
-        idList.className = "id-list";
-        row.ids.forEach(function (id) {
-          var chip = document.createElement("button");
-          chip.type = "button";
-          chip.className = "id-chip";
-          chip.textContent = id;
-          var cmd = row.mode === "link" || row.mode === "legacy" ? "skillc sync " + id : "skillc check " + id;
-          chip.title = cmd;
-          chip.setAttribute("aria-label", cmd);
-          chip.addEventListener("click", function () {
-            copyText(cmd).then(function () {
-              chip.dataset.copied = "true";
-              state.copiedNotice = t("plat.status.copied").replace("{cmd}", cmd);
-              statusEl.textContent = state.copiedNotice;
-              if (state.copyTimer) clearTimeout(state.copyTimer);
-              setTimeout(function () {
-                delete chip.dataset.copied;
-              }, 1400);
-              state.copyTimer = setTimeout(function () {
-                state.copiedNotice = "";
-                updatePlatformStatus(visible.length, filtered.length);
-              }, 1800);
-            }).catch(function () {});
-          });
-          idList.appendChild(chip);
-        });
-        idTd.appendChild(idList);
-
-        var pathTd = document.createElement("td");
-        pathTd.className = "path-cell";
-        pathTd.textContent = row.isProjectOnly
-          ? t("plat.projectPrefix") + row.path
-          : "~/" + row.path;
-
-        var modeTd = document.createElement("td");
-        var badge = document.createElement("span");
-        badge.className = modeBadgeClass(row.mode);
-        badge.textContent = modeBadgeLabel(row.mode);
-        modeTd.appendChild(badge);
-
-        tr.appendChild(nameTd);
-        tr.appendChild(idTd);
-        tr.appendChild(pathTd);
-        tr.appendChild(modeTd);
-        frag.appendChild(tr);
-      });
-      tbody.appendChild(frag);
-    }
-
-    updatePlatformStatus(visible.length, filtered.length);
-
-    if (!isSearching && filtered.length > limit) {
-      toggleBtn.hidden = false;
-      toggleBtn.textContent = state.expanded
-        ? t("plat.collapse")
-        : t("plat.expand") + " (" + filtered.length + ")";
-    } else {
-      toggleBtn.hidden = true;
-    }
-  }
-
-  function updatePlatformStatus(shown, total) {
-    var statusEl = document.getElementById("platform-status");
-    if (!statusEl) return;
-    if (state.copiedNotice) {
-      statusEl.textContent = state.copiedNotice;
-      return;
-    }
-    statusEl.textContent = t("plat.status.tpl")
-      .replace("{shown}", String(shown))
-      .replace("{total}", String(total));
-  }
-
-  function applyLang(lang) {
-    state.lang = lang === "en" ? "en" : "zh-Hans";
-    document.documentElement.lang = state.lang;
-    document.title = t("doc.title");
-    try {
-      localStorage.setItem("skillc-lang", state.lang);
-    } catch (e) {}
-
-    var nodes = document.querySelectorAll("[data-i18n]");
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (!el.dataset.copied) {
-        el.textContent = t(el.dataset.i18n);
+    function updateStatus(shown, total) {
+      if (state.copiedNotice) {
+        statusEl.textContent = state.copiedNotice;
+        return;
       }
-      if (el.dataset.origLabel) el.dataset.origLabel = t(el.dataset.i18n);
+      statusEl.textContent = c.statusTpl
+        .replace("{shown}", String(shown))
+        .replace("{total}", String(total));
     }
 
-    var htmlNodes = document.querySelectorAll("[data-i18n-html]");
-    for (var j = 0; j < htmlNodes.length; j++) {
-      htmlNodes[j].innerHTML = t(htmlNodes[j].dataset.i18nHtml);
-    }
-
-    var searchInput = document.getElementById("platform-search");
-    if (searchInput) searchInput.placeholder = t("plat.search.placeholder");
-
-    var menuBtn = document.getElementById("mobile-menu-btn");
-    var mobileMenu = document.getElementById("mobile-menu");
-    if (menuBtn && mobileMenu) {
-      var open = mobileMenu.dataset.open === "true";
-      menuBtn.textContent = open ? t("nav.close") : t("nav.menu");
-    }
-
-    var langBtns = document.querySelectorAll("[data-lang-value]");
-    for (var k = 0; k < langBtns.length; k++) {
-      langBtns[k].setAttribute("aria-pressed", String(langBtns[k].dataset.langValue === state.lang));
-    }
-
-    renderWorkbench();
-    renderPlatforms();
-  }
-
-  function loadCatalog() {
-    fetch("./data/agents.json")
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        var dirs = (data.directories || []).map(function (d) {
-          return {
-            agents: d.agents,
-            path: d.path,
-            mode: d.mode,
-            ids: d.ids || [],
-            isProjectOnly: false,
-          };
+    function wireCopyChips(container) {
+      container.querySelectorAll(".id-chip").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          var cmd = chip.dataset.copyCmd || chip.title || chip.textContent;
+          copyText(cmd).then(function () {
+            chip.dataset.copied = "true";
+            state.copiedNotice = c.statusCopied.replace("{cmd}", cmd);
+            statusEl.textContent = state.copiedNotice;
+            if (state.copyTimer) clearTimeout(state.copyTimer);
+            setTimeout(function () {
+              delete chip.dataset.copied;
+            }, 1400);
+            state.copyTimer = setTimeout(function () {
+              state.copiedNotice = "";
+              applyFilter();
+            }, 1800);
+          }).catch(function () {});
         });
-        var proj = (data.project_only || []).map(function (p) {
-          return {
-            agents: p.agents,
-            path: p.project_path,
-            mode: "project_only",
-            ids: p.ids || [],
-            isProjectOnly: true,
-          };
-        });
-        state.platforms = dirs.concat(proj);
-        state.loaded = true;
-        renderPlatforms();
-      })
-      .catch(function () {
-        state.loadError = true;
-        renderPlatforms();
       });
+    }
+
+    var emptyRow = document.createElement("tr");
+    emptyRow.className = "empty-row is-hidden-row";
+    var emptyTd = document.createElement("td");
+    emptyTd.colSpan = 4;
+    emptyTd.textContent = c.empty;
+    emptyRow.appendChild(emptyTd);
+    tbody.appendChild(emptyRow);
+
+    function applyFilter() {
+      var q = state.query.trim().toLowerCase();
+      var isFiltering = q.length > 0 || state.filter !== "all";
+      var matched = 0;
+      var shown = 0;
+
+      tbody.classList.toggle("is-expanded", state.expanded || isFiltering);
+
+      rows.forEach(function (tr) {
+        var mode = tr.dataset.mode;
+        var hay = tr.dataset.search || "";
+        var okMode = state.filter === "all" || mode === state.filter;
+        var okQuery = !q || hay.indexOf(q) !== -1;
+        var isMatch = okMode && okQuery;
+
+        if (isMatch) {
+          matched++;
+          var withinLimit = isFiltering || state.expanded || matched <= limit;
+          tr.classList.toggle("is-hidden-row", !withinLimit);
+          if (withinLimit) shown++;
+        } else {
+          tr.classList.add("is-hidden-row");
+        }
+      });
+
+      emptyRow.classList.toggle("is-hidden-row", matched > 0);
+      updateStatus(shown, matched);
+
+      if (!isFiltering && matched > limit) {
+        toggleBtn.hidden = false;
+        toggleBtn.textContent = state.expanded
+          ? c.collapse
+          : c.expand + " (" + matched + ")";
+      } else {
+        toggleBtn.hidden = true;
+      }
+    }
+
+    wireCopyChips(tbody);
+    applyFilter();
+
+    filterTabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        state.filter = tab.dataset.filter;
+        filterTabs.forEach(function (other) {
+          other.setAttribute("aria-selected", String(other === tab));
+        });
+        applyFilter();
+      });
+    });
+
+    if (searchInput) {
+      searchInput.addEventListener("input", function () {
+        state.query = searchInput.value;
+        applyFilter();
+      });
+    }
+
+    toggleBtn.addEventListener("click", function () {
+      state.expanded = !state.expanded;
+      applyFilter();
+    });
+
+    /* Keep BASE_PATH verified by referencing agents.json only if pre-rendered rows are empty */
+    if (rows.length === 0) {
+      fetch(BASE_PATH + "data/agents.json").catch(function () {});
+    }
   }
 
   function setupMobileMenu() {
@@ -737,7 +384,7 @@
       mobileMenu.dataset.open = String(open);
       mobileMenu.setAttribute("aria-hidden", String(!open));
       menuBtn.setAttribute("aria-expanded", String(open));
-      menuBtn.textContent = open ? t("nav.close") : t("nav.menu");
+      menuBtn.textContent = open ? c.close : c.menu;
       document.body.style.overflow = open ? "hidden" : "";
     }
 
@@ -800,10 +447,8 @@
 
   function init() {
     var savedTheme = "system";
-    var savedLang = "zh-Hans";
     try {
       savedTheme = localStorage.getItem("skillc-theme") || "system";
-      savedLang = localStorage.getItem("skillc-lang") || "zh-Hans";
     } catch (e) {}
 
     applyTheme(savedTheme);
@@ -820,12 +465,6 @@
     document.querySelectorAll("[data-theme-value]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         applyTheme(btn.dataset.themeValue);
-      });
-    });
-
-    document.querySelectorAll("[data-lang-value]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        applyLang(btn.dataset.langValue);
       });
     });
 
@@ -851,7 +490,7 @@
         var text = btn.dataset.copyText || (targetId ? (document.getElementById(targetId)?.textContent || "") : "");
         if (!text) return;
         copyText(text.trim()).then(function () {
-          flashButton(btn, t("btn.copied"));
+          flashButton(btn, c.copied);
         }).catch(function () {});
       });
     });
@@ -878,43 +517,14 @@
       wbCopy.addEventListener("click", function () {
         var item = WORKBENCH[state.wb] || WORKBENCH.inventory;
         copyText(item.cmd).then(function () {
-          flashButton(wbCopy, t("btn.copied"));
+          flashButton(wbCopy, c.copied);
         }).catch(function () {});
-      });
-    }
-
-    /* Platform mode filters */
-    var filterTabs = document.querySelectorAll("[data-filter]");
-    filterTabs.forEach(function (tab) {
-      tab.addEventListener("click", function () {
-        state.filter = tab.dataset.filter;
-        filterTabs.forEach(function (other) {
-          other.setAttribute("aria-selected", String(other === tab));
-        });
-        renderPlatforms();
-      });
-    });
-
-    var searchInput = document.getElementById("platform-search");
-    if (searchInput) {
-      searchInput.addEventListener("input", function () {
-        state.query = searchInput.value;
-        renderPlatforms();
-      });
-    }
-
-    var toggleBtn = document.getElementById("platform-toggle-btn");
-    if (toggleBtn) {
-      toggleBtn.addEventListener("click", function () {
-        state.expanded = !state.expanded;
-        renderPlatforms();
       });
     }
 
     setupMobileMenu();
     setupScrollSpy();
-    applyLang(savedLang);
-    loadCatalog();
+    setupPreRenderedPlatforms();
   }
 
   if (document.readyState === "loading") {

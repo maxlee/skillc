@@ -1,22 +1,43 @@
 <!doctype html>
-<html lang="zh-Hans">
+<html lang="zh-Hans" data-base-path="./">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>skillc — 统一管理本地 AI Agent Skills</title>
-  <meta name="description" content="以 ~/.agents/skills/ 为中央仓库，为独立目录平台逐项创建软链接，清理历史遗留残留，并离线检查技能来源与失效链接。支持 79 个 AI 编程平台，零第三方依赖。">
+  <title>skillc — AI Skills 管理工具，统一软链同步与离线溯源</title>
+  <meta name="description" content="skillc 是零依赖本地 AI Skills 管理工具，以 ~/.agents/skills/ 为中央仓库，为 Claude Code、Trae 等 79 个 AI 编程平台同步软链、清理 Cursor 与 OpenCode 历史残留，并离线检查来源与失效链接。">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="author" content="maxlee">
+  <meta http-equiv="content-language" content="zh-Hans">
+  <link rel="canonical" href="https://maxlee.github.io/skillc/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://maxlee.github.io/skillc/">
+  <link rel="alternate" hreflang="en" href="https://maxlee.github.io/skillc/en/">
+  <link rel="alternate" hreflang="x-default" href="https://maxlee.github.io/skillc/">
   <meta name="theme-color" content="#fbfbfb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)">
-  <meta property="og:title" content="skillc — 统一管理本地 AI Agent Skills">
-  <meta property="og:description" content="中央仓库软链同步、历史目录清理、离线来源体检与失效链接修复。支持 79 个 AI 编程平台，零第三方依赖。">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="skillc">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
   <meta property="og:url" content="https://maxlee.github.io/skillc/">
+  <meta property="og:title" content="skillc — AI Skills 管理工具，统一软链同步与离线溯源">
+  <meta property="og:description" content="skillc 是零依赖本地 AI Skills 管理工具，以 ~/.agents/skills/ 为中央仓库，为 Claude Code、Trae 等 79 个 AI 编程平台同步软链、清理 Cursor 与 OpenCode 历史残留，并离线检查来源与失效链接。">
+  <meta property="og:image" content="https://maxlee.github.io/skillc/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="skillc — 本地 AI Skills 管理工具，支持 79 个 AI 编程平台，零依赖">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="skillc — AI Skills 管理工具，统一软链同步与离线溯源">
+  <meta name="twitter:description" content="skillc 是零依赖本地 AI Skills 管理工具，以 ~/.agents/skills/ 为中央仓库，为 Claude Code、Trae 等 79 个 AI 编程平台同步软链、清理 Cursor 与 OpenCode 历史残留，并离线检查来源与失效链接。">
+  <meta name="twitter:image" content="https://maxlee.github.io/skillc/og-image.png">
+  <meta name="twitter:image:alt" content="skillc — 本地 AI Skills 管理工具，支持 79 个 AI 编程平台，零依赖">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
   <script>
     (function () {
+      document.documentElement.classList.add("js-ready");
       try {
         var t = localStorage.getItem("skillc-theme");
         if (t === "light" || t === "dark") {
@@ -26,20 +47,16 @@
             metas[i].content = t === "dark" ? "#0c0c0c" : "#fbfbfb";
           }
         }
-        var l = localStorage.getItem("skillc-lang");
-        if (l === "en" || l === "zh-Hans") {
-          document.documentElement.lang = l;
-        }
       } catch (e) {}
     })();
   </script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://maxlee.github.io/skillc/#software","name":"skillc","applicationCategory":"DeveloperApplication","applicationSubCategory":"CLI Tool","operatingSystem":"macOS, Linux","softwareVersion":"0.1.1","inLanguage":"zh-Hans","url":"https://maxlee.github.io/skillc/","downloadUrl":"https://www.npmjs.com/package/skillc","installUrl":"https://www.npmjs.com/package/skillc","codeRepository":"https://github.com/maxlee/skillc","image":"https://maxlee.github.io/skillc/og-image.png","description":"skillc 是零依赖本地 AI Skills 管理工具，以 ~/.agents/skills/ 为中央仓库，为 Claude Code、Trae 等 79 个 AI 编程平台同步软链、清理 Cursor 与 OpenCode 历史残留，并离线检查来源与失效链接。","softwareRequirements":"Node.js >= 22","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"maxlee","url":"https://github.com/maxlee"},"featureList":["以 ~/.agents/skills/ 为中央仓库统一管理本地 AI Skills","支持 79 个 AI 编程平台 ID 的软链同步与历史目录清理","零网络请求离线检查技能来源与失效软链接","支持 --dry-run 预览、DELETE 确认、独占锁与目录快照校验","零第三方运行时依赖，支持 npx 与 bunx 直接运行"]},{"@type":"WebSite","@id":"https://maxlee.github.io/skillc/#website","url":"https://maxlee.github.io/skillc/","name":"skillc","inLanguage":["zh-Hans","en"],"publisher":{"@type":"Person","name":"maxlee","url":"https://github.com/maxlee"}},{"@type":"WebPage","@id":"https://maxlee.github.io/skillc/#webpage","url":"https://maxlee.github.io/skillc/","name":"skillc — AI Skills 管理工具，统一软链同步与离线溯源","description":"skillc 是零依赖本地 AI Skills 管理工具，以 ~/.agents/skills/ 为中央仓库，为 Claude Code、Trae 等 79 个 AI 编程平台同步软链、清理 Cursor 与 OpenCode 历史残留，并离线检查来源与失效链接。","inLanguage":"zh-Hans","isPartOf":{"@id":"https://maxlee.github.io/skillc/#website"},"about":{"@id":"https://maxlee.github.io/skillc/#software"},"breadcrumb":{"@id":"https://maxlee.github.io/skillc/#breadcrumb"}},{"@type":"BreadcrumbList","@id":"https://maxlee.github.io/skillc/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"skillc 首页","item":"https://maxlee.github.io/skillc/"}]}]}</script>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <a href="#content" class="skip-link" data-i18n="skip">跳至正文</a>
+  <a href="#content" class="skip-link">跳至正文</a>
 
   <div class="site-shell">
-    <!-- Mobile topbar -->
     <header class="topbar">
       <a href="#overview" class="brand-link" aria-label="skillc">
         <svg class="brand-mark" viewBox="0 0 132 28" fill="none" aria-hidden="true">
@@ -49,29 +66,27 @@
         </svg>
       </a>
       <div class="topbar-actions">
-        <button type="button" class="menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-menu" data-i18n="nav.menu">菜单</button>
+        <button type="button" class="menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-menu">菜单</button>
       </div>
     </header>
 
-    <!-- Mobile slide-down nav sheet -->
     <div class="mobile-menu" id="mobile-menu" data-open="false" aria-hidden="true">
       <nav class="side-nav" aria-label="Primary mobile">
         <ul>
-          <li><a href="#overview" aria-current="location"><span class="nav-idx">[01]</span><span data-i18n="nav.overview">概览</span></a></li>
-          <li><a href="#how-it-works"><span class="nav-idx">[02]</span><span data-i18n="nav.how">原理</span></a></li>
-          <li><a href="#get-started"><span class="nav-idx">[03]</span><span data-i18n="nav.start">上手</span></a></li>
-          <li><a href="#commands"><span class="nav-idx">[04]</span><span data-i18n="nav.commands">命令</span></a></li>
-          <li><a href="#safety"><span class="nav-idx">[05]</span><span data-i18n="nav.safety">安全与溯源</span></a></li>
-          <li><a href="#platforms"><span class="nav-idx">[06]</span><span data-i18n="nav.platforms">平台列表</span></a></li>
+          <li><a href="#overview" aria-current="location"><span class="nav-idx">[01]</span><span>概览</span></a></li>
+          <li><a href="#how-it-works"><span class="nav-idx">[02]</span><span>工作方式</span></a></li>
+          <li><a href="#commands"><span class="nav-idx">[03]</span><span>命令</span></a></li>
+          <li><a href="#platforms"><span class="nav-idx">[04]</span><span>支持平台</span></a></li>
           <li class="nav-sep" aria-hidden="true"></li>
           <li><a href="https://github.com/maxlee/skillc" target="_blank" rel="noopener noreferrer"><span class="nav-idx">[--]</span><span>GitHub</span><span class="nav-ext" aria-hidden="true">↗</span></a></li>
+          <li><a href="https://github.com/maxlee/skillc/issues" target="_blank" rel="noopener noreferrer"><span class="nav-idx">[--]</span><span>Issues</span><span class="nav-ext" aria-hidden="true">↗</span></a></li>
           <li><a href="https://www.npmjs.com/package/skillc" target="_blank" rel="noopener noreferrer"><span class="nav-idx">[--]</span><span>npm</span><span class="nav-ext" aria-hidden="true">↗</span></a></li>
         </ul>
       </nav>
 
       <div class="sidebar-controls">
         <div class="control-row">
-          <span class="control-label" data-i18n="ctrl.theme">主题</span>
+          <span class="control-label">主题</span>
           <div class="theme-toggle" role="group" aria-label="Theme">
             <button type="button" data-theme-value="system" aria-pressed="true" aria-label="System theme" title="System">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="2" y="3" width="12" height="8"/><path d="M5.5 13h5M8 11v2"/></svg>
@@ -85,36 +100,34 @@
           </div>
         </div>
         <div class="control-row">
-          <span class="control-label" data-i18n="ctrl.lang">语言</span>
+          <span class="control-label">语言</span>
           <div class="lang-toggle" role="group" aria-label="Language">
-            <button type="button" data-lang-value="zh-Hans" aria-pressed="true">中文</button>
-            <button type="button" data-lang-value="en" aria-pressed="false">EN</button>
+            <a href="./" hreflang="zh-Hans" aria-current="page">中文</a>
+            <a href="./en/" hreflang="en">EN</a>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Desktop fixed left sidebar -->
     <aside class="sidebar">
       <div class="sidebar-top">
         <a href="#overview" class="brand-link" aria-label="skillc">
           <svg class="brand-mark" viewBox="0 0 132 28" fill="none" aria-hidden="true">
-            <path class="wm-primary" d="M2 2h24v24H2V2zm4 4v16h16V6H6z"/>
-            <rect class="wm-inner" x="9" y="9" width="10" height="10"/>
-            <text x="36" y="20" class="wm-primary" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700">skill<tspan class="wm-secondary">c</tspan></text>
-          </svg>
+          <path class="wm-primary" d="M2 2h24v24H2V2zm4 4v16h16V6H6z"/>
+          <rect class="wm-inner" x="9" y="9" width="10" height="10"/>
+          <text x="36" y="20" class="wm-primary" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700">skill<tspan class="wm-secondary">c</tspan></text>
+        </svg>
         </a>
 
         <nav class="side-nav" aria-label="Primary">
           <ul>
-            <li><a href="#overview" aria-current="location"><span class="nav-idx">[01]</span><span data-i18n="nav.overview">概览</span></a></li>
-            <li><a href="#how-it-works"><span class="nav-idx">[02]</span><span data-i18n="nav.how">原理</span></a></li>
-            <li><a href="#get-started"><span class="nav-idx">[03]</span><span data-i18n="nav.start">上手</span></a></li>
-            <li><a href="#commands"><span class="nav-idx">[04]</span><span data-i18n="nav.commands">命令</span></a></li>
-            <li><a href="#safety"><span class="nav-idx">[05]</span><span data-i18n="nav.safety">安全与溯源</span></a></li>
-            <li><a href="#platforms"><span class="nav-idx">[06]</span><span data-i18n="nav.platforms">平台列表</span></a></li>
+            <li><a href="#overview" aria-current="location"><span class="nav-idx">[01]</span><span>概览</span></a></li>
+            <li><a href="#how-it-works"><span class="nav-idx">[02]</span><span>工作方式</span></a></li>
+            <li><a href="#commands"><span class="nav-idx">[03]</span><span>命令</span></a></li>
+            <li><a href="#platforms"><span class="nav-idx">[04]</span><span>支持平台</span></a></li>
             <li class="nav-sep" aria-hidden="true"></li>
             <li><a href="https://github.com/maxlee/skillc" target="_blank" rel="noopener noreferrer"><span class="nav-idx">[--]</span><span>GitHub</span><span class="nav-ext" aria-hidden="true">↗</span></a></li>
+            <li><a href="https://github.com/maxlee/skillc/issues" target="_blank" rel="noopener noreferrer"><span class="nav-idx">[--]</span><span>Issues</span><span class="nav-ext" aria-hidden="true">↗</span></a></li>
             <li><a href="https://www.npmjs.com/package/skillc" target="_blank" rel="noopener noreferrer"><span class="nav-idx">[--]</span><span>npm</span><span class="nav-ext" aria-hidden="true">↗</span></a></li>
           </ul>
         </nav>
@@ -122,7 +135,7 @@
 
       <div class="sidebar-controls">
         <div class="control-row">
-          <span class="control-label" data-i18n="ctrl.theme">主题</span>
+          <span class="control-label">主题</span>
           <div class="theme-toggle" role="group" aria-label="Theme">
             <button type="button" data-theme-value="system" aria-pressed="true" aria-label="System theme" title="System">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="2" y="3" width="12" height="8"/><path d="M5.5 13h5M8 11v2"/></svg>
@@ -136,46 +149,44 @@
           </div>
         </div>
         <div class="control-row">
-          <span class="control-label" data-i18n="ctrl.lang">语言</span>
+          <span class="control-label">语言</span>
           <div class="lang-toggle" role="group" aria-label="Language">
-            <button type="button" data-lang-value="zh-Hans" aria-pressed="true">中文</button>
-            <button type="button" data-lang-value="en" aria-pressed="false">EN</button>
+            <a href="./" hreflang="zh-Hans" aria-current="page">中文</a>
+            <a href="./en/" hreflang="en">EN</a>
           </div>
         </div>
-        <div class="sidebar-meta">v0.1.1 · Node.js &gt;= 22<br>macOS · Linux</div>
+        <div class="sidebar-meta">v0.1.1 · Node &gt;= 22<br>macOS · Linux</div>
       </div>
     </aside>
 
-    <!-- Main column -->
     <main class="main-content" id="content">
-      <!-- [01] Hero -->
       <section class="hero" id="overview" aria-labelledby="hero-heading">
         <div class="announcement">
           <span class="announcement-badge">v0.1.1</span>
-          <span class="announcement-text" data-i18n="hero.announcement">79 个 AI 平台 · 零依赖 · Node &gt;= 22</span>
+          <span class="announcement-text">79 个 AI 平台 · 零依赖 · Node &gt;= 22</span>
         </div>
 
         <div class="hero-header">
-          <h1 class="hero-title" id="hero-heading" data-i18n="hero.title">统一管理各 AI 编程工具中的本地 Skills</h1>
-          <p class="hero-lead" data-i18n-html="hero.lead">以 <code>~/.agents/skills/</code> 为唯一中央仓库，为独立目录平台逐项创建软链接，清理已原生兼容平台的历史残留目录，并支持离线分析技能来源与失效软链接。</p>
+          <h1 class="hero-title" id="hero-heading">统一管理本地 AI Skills</h1>
+          <p class="hero-lead">作为本地 AI Skills 管理工具，<code>skillc</code> 以 <code>~/.agents/skills/</code> 为唯一中央仓库，为 Claude Code、Trae 等独立目录平台创建软链接，清理 Cursor 与 OpenCode 历史残留，并离线检查来源与失效链接。</p>
         </div>
 
         <div class="hero-actions">
           <div class="install-strip">
             <div class="install-tabs" role="tablist" aria-label="Install method">
               <button type="button" role="tab" aria-selected="true" data-install="npx">npx</button>
+              <button type="button" role="tab" aria-selected="false" data-install="bunx">bunx</button>
               <button type="button" role="tab" aria-selected="false" data-install="npm">npm</button>
               <button type="button" role="tab" aria-selected="false" data-install="pnpm">pnpm</button>
             </div>
-            <code class="install-cmd" id="install-cmd-text"><span class="cmd-prompt" aria-hidden="true">$</span><span id="install-cmd-value">npx skillc</span></code>
-            <button type="button" class="copy-btn" id="install-copy-btn" data-copy-target="install-cmd-value" data-i18n="btn.copy">复制</button>
+            <div class="install-cmd-row">
+              <code class="install-cmd" id="install-cmd-text"><span class="cmd-prompt" aria-hidden="true">$</span><span id="install-cmd-value">npx skillc</span></code>
+              <button type="button" class="copy-btn" id="install-copy-btn" data-copy-target="install-cmd-value">复制</button>
+            </div>
           </div>
-          <a href="#commands" class="btn-primary" data-i18n="hero.cta">查看命令</a>
-          <a href="https://github.com/maxlee/skillc" class="btn-secondary" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         </div>
       </section>
 
-      <!-- Always-dark terminal workbench -->
       <section class="workbench" id="workbench" aria-label="Terminal output preview">
         <div class="wb-header">
           <div class="wb-tabs" role="tablist" aria-label="CLI commands">
@@ -185,8 +196,8 @@
             <button type="button" role="tab" aria-selected="false" aria-controls="wb-panel" data-wb="broken"><span class="wb-prefix">skillc </span>rm --broken</button>
           </div>
           <div class="wb-meta">
-            <span class="wb-mode-chip" id="wb-mode-chip" data-tone="readonly" data-i18n="wb.mode.readonly">只读</span>
-            <button type="button" class="wb-copy" id="wb-copy-btn" data-i18n="btn.copyCmd">复制命令</button>
+            <span class="wb-mode-chip" id="wb-mode-chip" data-tone="readonly">只读</span>
+            <button type="button" class="wb-copy" id="wb-copy-btn">复制命令</button>
           </div>
         </div>
 
@@ -195,303 +206,147 @@
             <span class="wb-dollar" aria-hidden="true">$</span>
             <span id="wb-cmd-text">skillc</span>
           </div>
-          <div class="wb-body" id="wb-output"></div>
+          <div class="wb-body" id="wb-output"><div class="term-box">  <span class="term-box-title">skillc · 本地平台 Skills 盘点</span>  <dl class="term-kv">    <dt>中央仓库</dt><dd><span class="t-bold">~/.agents/skills</span>  <span class="t-green">24 个技能</span></dd>    <dt>发现平台</dt><dd>6 个 <span class="t-dim">（3 个同步链接 · 3 个历史遗留）</span></dd>  </dl></div><div class="wb-table-wrap"><table class="wb-table">  <thead><tr><th>平台 ID</th><th>平台目录</th><th>模式</th><th class="num">文件夹</th><th class="num">软链接</th><th>状态</th></tr></thead>  <tbody>    <tr><td class="t-cyan">claude-code</td><td>~/.claude/skills</td><td class="t-green">同步链接</td><td class="num">0</td><td class="num">24</td><td class="t-green">正常</td></tr>    <tr><td class="t-cyan">trae</td><td>~/.trae/skills</td><td class="t-green">同步链接</td><td class="num">2</td><td class="num">22</td><td class="t-green">正常</td></tr>    <tr><td class="t-cyan">continue</td><td>~/.continue/skills</td><td class="t-green">同步链接</td><td class="num">0</td><td class="num">24</td><td class="t-green">正常</td></tr>    <tr><td class="t-cyan">cursor</td><td>~/.cursor/skills</td><td class="t-yellow">历史遗留</td><td class="num">5</td><td class="num">1</td><td class="t-yellow">有残留</td></tr>    <tr><td class="t-cyan">codex</td><td>~/.codex/skills</td><td class="t-yellow">历史遗留</td><td class="num">0</td><td class="num">0</td><td class="t-dim">已清空</td></tr>    <tr><td class="t-cyan">opencode</td><td>~/.config/opencode/skills</td><td class="t-yellow">历史遗留</td><td class="num">3</td><td class="num">0</td><td class="t-yellow">有残留</td></tr>  </tbody></table></div><div class="t-dim">仅统计直接子项；软链接包含失效链接，普通文件不计数。未修改文件。</div></div>
         </div>
-        <p class="wb-note" id="wb-note"></p>
+        <p class="wb-note" id="wb-note">只读扫描中央仓库及本地已发现平台目录，不修改任何文件。</p>
       </section>
 
-      <!-- [02] How it works -->
       <section class="block" id="how-it-works" aria-labelledby="how-heading">
         <div class="block-label-col">
           <span class="block-index">[02]</span>
-          <h2 class="block-label" id="how-heading" data-i18n="how.label">工作原理</h2>
+          <h2 class="block-label" id="how-heading">工作方式</h2>
         </div>
 
         <div class="block-body">
-          <p class="block-lead" data-i18n-html="how.lead"><strong>一个中央目录，三类平台策略。</strong>不再在每个编辑器目录中复制同一份技能。<code>skillc</code> 只读取 <code>~/.agents/skills/</code>，按平台是否原生读取中央仓库执行对应操作。</p>
+          <p class="block-lead">一份中央目录，三类平台策略。</p>
 
           <div class="topology-grid">
             <div class="tree-panel">
-              <pre class="tree-pre">~/.agents/skills/              <span class="tr-comment" data-i18n="how.tree.central"># 中央仓库（唯一维护位置）</span>
+              <pre class="tree-pre">~/.agents/skills/              <span class="tr-comment"># 中央仓库（唯一源头）</span>
 ├── api-review/
 └── release-check/
 
-~/.claude/skills/              <span class="tr-link" data-i18n="how.tree.link"># mode: link（逐项软链）</span>
+~/.claude/skills/              <span class="tr-link"># link（逐项软链）</span>
 ├── api-review → ~/.agents/skills/api-review
 └── release-check → ~/.agents/skills/release-check
 
-~/.cursor/skills/              <span class="tr-legacy" data-i18n="how.tree.legacy"># mode: legacy（仅清理旧残留）</span>
+~/.cursor/skills/              <span class="tr-legacy"># legacy（仅清残留）</span>
 └── (empty after sync)</pre>
             </div>
 
             <div class="mode-ledger">
               <div class="mode-row">
                 <div class="mode-row-head">
-                  <span class="mode-row-title"><span class="mode-dot is-link" aria-hidden="true"></span><span data-i18n="mode.link.name">同步链接 (link)</span></span>
-                  <span class="mode-count" data-i18n="mode.link.count">23 个目录</span>
+                  <span class="mode-row-title"><span class="mode-dot is-link" aria-hidden="true"></span><span>同步链接 (link)</span></span>
+                  <span class="mode-count">23 个目录</span>
                 </div>
-                <p data-i18n="mode.link.desc">平台仅读取自身目录（如 Claude Code、Trae、Antigravity、Continue）。同步时清理旧子项并逐项建立指向中央仓库的软链接。</p>
+                <p>清理旧项并逐项软链至中央仓库（如 Claude Code、Trae、Antigravity）。</p>
               </div>
               <div class="mode-row">
                 <div class="mode-row-head">
-                  <span class="mode-row-title"><span class="mode-dot is-legacy" aria-hidden="true"></span><span data-i18n="mode.legacy.name">历史遗留 (legacy)</span></span>
-                  <span class="mode-count" data-i18n="mode.legacy.count">46 个目录</span>
+                  <span class="mode-row-title"><span class="mode-dot is-legacy" aria-hidden="true"></span><span>历史遗留 (legacy)</span></span>
+                  <span class="mode-count">46 个目录</span>
                 </div>
-                <p data-i18n="mode.legacy.desc">平台已原生支持读取 ~/.agents/skills/（如 Cursor、Codex、OpenCode、Windsurf）。同步时仅移除旧残留，不重建冗余软链接。</p>
+                <p>已原生读取中央仓库，仅移除旧残留不建冗余软链（如 Cursor、Codex、OpenCode）。</p>
               </div>
               <div class="mode-row">
                 <div class="mode-row-head">
-                  <span class="mode-row-title"><span class="mode-dot is-central" aria-hidden="true"></span><span data-i18n="mode.central.name">原生中央 &amp; 仅项目级</span></span>
-                  <span class="mode-count" data-i18n="mode.central.count">7 + 2 个平台</span>
+                  <span class="mode-row-title"><span class="mode-dot is-central" aria-hidden="true"></span><span>原生中央 &amp; 项目级</span></span>
+                  <span class="mode-count">7 + 2 个平台</span>
                 </div>
-                <p data-i18n="mode.central.desc">Zed、Warp、Kimi Code CLI 等 7 个平台直接读取中央仓库；eve 与 promptscript 仅项目级，均无需额外同步。</p>
+                <p>Zed、Warp 等 7 个平台共用中央目录；eve 与 promptscript 仅项目级。</p>
               </div>
             </div>
           </div>
-
-          <dl class="stats-strip">
-            <div class="stat-item">
-              <dt data-i18n="stat.platforms">内置平台 ID</dt>
-              <dd>79</dd>
-            </div>
-            <div class="stat-item">
-              <dt data-i18n="stat.deps">运行时第三方依赖</dt>
-              <dd>0</dd>
-            </div>
-            <div class="stat-item">
-              <dt data-i18n="stat.node">最低 Node.js 版本</dt>
-              <dd>&gt;=22</dd>
-            </div>
-            <div class="stat-item">
-              <dt data-i18n="stat.offline">离线体检无网络请求</dt>
-              <dd>100%</dd>
-            </div>
-          </dl>
         </div>
       </section>
 
-      <!-- [03] Get started -->
-      <section class="block" id="get-started" aria-labelledby="start-heading">
-        <div class="block-label-col">
-          <span class="block-index">[03]</span>
-          <h2 class="block-label" id="start-heading" data-i18n="start.label">快速上手</h2>
-        </div>
-
-        <div class="block-body">
-          <p class="block-lead" data-i18n="start.lead">首次运行建议按以下三步操作。无需全局安装，直接通过 npx 运行即可；删除前始终先预览完整变更列表。</p>
-
-          <ol class="steps-list">
-            <li class="step-row">
-              <span class="step-num">01</span>
-              <div class="step-text">
-                <h3 data-i18n="start.s1.title">只读盘点本机目录</h3>
-                <p data-i18n="start.s1.desc">扫描中央仓库及本机已安装的 AI 平台目录，列出模式、文件夹数、软链接数与目录状态，不修改任何文件。</p>
-              </div>
-              <div class="step-cmd">
-                <code id="step-cmd-1">npx skillc</code>
-                <button type="button" class="copy-btn" data-copy-target="step-cmd-1" data-i18n="btn.copy">复制</button>
-              </div>
-            </li>
-            <li class="step-row">
-              <span class="step-num">02</span>
-              <div class="step-text">
-                <h3 data-i18n="start.s2.title">预览同步计划</h3>
-                <p data-i18n="start.s2.desc">查看待清理的旧目录、待建立的软链接，以及标有 [中央无同名] 的独有目录。不写入文件、不创建运行锁。</p>
-              </div>
-              <div class="step-cmd">
-                <code id="step-cmd-2">npx skillc sync --dry-run</code>
-                <button type="button" class="copy-btn" data-copy-target="step-cmd-2" data-i18n="btn.copy">复制</button>
-              </div>
-            </li>
-            <li class="step-row">
-              <span class="step-num">03</span>
-              <div class="step-text">
-                <h3 data-i18n="start.s3.title">确认后执行同步</h3>
-                <p data-i18n="start.s3.desc">核对无误后运行同步并手动输入 DELETE 确认。脚本或非交互终端需显式传入 --yes 参数。</p>
-              </div>
-              <div class="step-cmd">
-                <code id="step-cmd-3">npx skillc sync</code>
-                <button type="button" class="copy-btn" data-copy-target="step-cmd-3" data-i18n="btn.copy">复制</button>
-              </div>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <!-- [04] Commands & Options -->
       <section class="block" id="commands" aria-labelledby="cmd-heading">
         <div class="block-label-col">
-          <span class="block-index">[04]</span>
-          <h2 class="block-label" id="cmd-heading" data-i18n="cmd.label">命令与选项</h2>
+          <span class="block-index">[03]</span>
+          <h2 class="block-label" id="cmd-heading">常用命令</h2>
         </div>
 
         <div class="block-body">
-          <p class="block-lead" data-i18n="cmd.lead">所有子命令均可传入一个或多个官方平台 ID；输入错误时自动给出相近平台名称建议。</p>
-
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="cmd.th.command">命令</th>
-                  <th data-i18n="cmd.th.desc">说明</th>
-                  <th data-i18n="cmd.th.effect">文件影响</th>
+                  <th>命令</th>
+                  <th>说明</th>
+                  <th>影响</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td class="cmd-syntax">skillc</td>
-                  <td data-i18n="cmd.r1">盘点中央仓库及所有本地已发现的平台目录</td>
-                  <td><span class="badge is-readonly" data-i18n="badge.readonly">只读</span></td>
+                  <td>盘点中央仓库及本地平台目录状态</td>
+                  <td><span class="badge is-readonly">只读</span></td>
                 </tr>
                 <tr>
                   <td class="cmd-syntax">skillc check [平台 ...]</td>
-                  <td data-i18n="cmd.r2">离线检查技能来源、散落副本与失效软链接</td>
-                  <td><span class="badge is-readonly" data-i18n="badge.readonly">只读</span></td>
+                  <td>离线分析技能来源、副本与失效软链</td>
+                  <td><span class="badge is-readonly">只读</span></td>
                 </tr>
                 <tr>
                   <td class="cmd-syntax">skillc sync [平台 ...]</td>
-                  <td data-i18n="cmd.r3">同步独立目录平台软链，清理历史遗留目录残留</td>
-                  <td><span class="badge is-mutate" data-i18n="badge.mutate">会修改</span></td>
+                  <td>软链独立平台并清理历史残留目录</td>
+                  <td><span class="badge is-mutate">会修改</span></td>
                 </tr>
                 <tr>
                   <td class="cmd-syntax">skillc rm &lt;平台 ...&gt;</td>
-                  <td data-i18n="cmd.r4">清空指定平台的 Skills 内容，不重建软链</td>
-                  <td><span class="badge is-mutate" data-i18n="badge.mutate">会修改</span></td>
+                  <td>清空指定平台目录，不重建软链</td>
+                  <td><span class="badge is-mutate">会修改</span></td>
                 </tr>
                 <tr>
                   <td class="cmd-syntax">skillc rm --broken [平台 ...]</td>
-                  <td data-i18n="cmd.r5">仅删除各平台失效的软链接，保留真实目录与有效链接</td>
-                  <td><span class="badge is-mutate" data-i18n="badge.mutate">会修改</span></td>
+                  <td>仅移除失效软链，保留真实目录与有效链接</td>
+                  <td><span class="badge is-mutate">会修改</span></td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <div>
-            <h3 class="subhead" data-i18n="opt.heading">常用选项</h3>
-            <dl class="options-grid">
-              <div class="option-item">
-                <dt>--dry-run</dt>
-                <dd data-i18n="opt.dryrun">仅预览变更计划，不写入文件、不建运行锁（适用于 sync、rm）。</dd>
-              </div>
-              <div class="option-item">
-                <dt>--yes</dt>
-                <dd data-i18n="opt.yes">跳过 DELETE 交互确认，非 TTY 必传；不能与 --dry-run 同用。</dd>
-              </div>
-              <div class="option-item">
-                <dt>--broken</dt>
-                <dd data-i18n="opt.broken">仅清理失效软链接，自动执行无需确认（适用于 rm）。</dd>
-              </div>
-              <div class="option-item">
-                <dt>--json</dt>
-                <dd data-i18n="opt.json">输出纯净 JSON 报告，便于脚本或 CI 流水线处理（适用于 check）。</dd>
-              </div>
-              <div class="option-item">
-                <dt>-h, --help</dt>
-                <dd data-i18n="opt.help">显示帮助信息及全部内置支持平台 ID 列表。</dd>
-              </div>
-              <div class="option-item">
-                <dt>-v, --version</dt>
-                <dd data-i18n="opt.version">输出当前 CLI 版本号（0.1.1）。</dd>
-              </div>
-            </dl>
-          </div>
+          <dl class="flags-inline">
+            <div><dt>--dry-run</dt><dd>仅预览（sync / rm）</dd></div>
+            <div><dt>--yes</dt><dd>跳过 DELETE 确认</dd></div>
+            <div><dt>--broken</dt><dd>仅清失效软链（rm）</dd></div>
+            <div><dt>--json</dt><dd>输出 JSON（check）</dd></div>
+            <div><dt>-h / -v</dt><dd>帮助与版本号</dd></div>
+          </dl>
+
+          <ul class="safety-notes">
+            <li>删除前建议先运行 <code>--dry-run</code>；正式执行需手动输入 <code>DELETE</code>（非交互终端传 <code>--yes</code>）。</li>
+            <li>具备独占运行锁、目录树快照与挂载点防越界校验，始终保留 <code>skills/</code> 根目录及普通文件。</li>
+            <li><code>check</code> 全程离线、零网络请求，支持 <code>--json</code> 输出供脚本集成。</li>
+          </ul>
         </div>
       </section>
 
-      <!-- [05] Safety & Provenance -->
-      <section class="block" id="safety" aria-labelledby="safety-heading">
-        <div class="block-label-col">
-          <span class="block-index">[05]</span>
-          <h2 class="block-label" id="safety-heading" data-i18n="safety.label">安全与离线溯源</h2>
-        </div>
-
-        <div class="block-body">
-          <p class="block-lead" data-i18n="safety.lead">删除操作不可逆，因此每一次清理都会先校验文件身份快照、依赖路径和挂载边界，任何异常都立即中止。</p>
-
-          <div class="features-grid">
-            <article class="feature-item">
-              <div class="feature-head">
-                <svg class="feature-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
-                <h3 data-i18n="feat.f1.title">独占运行锁与信号清理</h3>
-              </div>
-              <p data-i18n="feat.f1.desc">写入前以 O_EXCL 模式创建 ~/.agents/.skillc.lock（权限 0600），记录 PID 与启动时间，并在 SIGINT/SIGTERM 中断时自动释放。</p>
-              <span class="feature-ref">src/safety.js · withLock()</span>
-            </article>
-
-            <article class="feature-item">
-              <div class="feature-head">
-                <svg class="feature-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M8 1.75L13.5 4.2v4.3c0 2.9-2.25 4.9-5.5 5.75C4.75 13.4 2.5 11.4 2.5 8.5V4.2L8 1.75z"/><path d="M5.75 8.2l1.6 1.6 3.1-3.3"/></svg>
-                <h3 data-i18n="feat.f2.title">快照校验与挂载点拦截</h3>
-              </div>
-              <p data-i18n="feat.f2.desc">逐项记录 dev、ino、mode、size、mtime 与 ctime，删除前二次比对目录树。同时解析 /sbin/mount 或 /proc/self/mountinfo，拒绝跨挂载点清理。</p>
-              <span class="feature-ref">src/safety.js · assertTree() / assertNoMounts()</span>
-            </article>
-
-            <article class="feature-item">
-              <div class="feature-head">
-                <svg class="feature-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="4" cy="4" r="1.75"/><circle cx="12" cy="12" r="1.75"/><path d="M5.75 4h3.5a2.75 2.75 0 0 1 2.75 2.75v3.5"/></svg>
-                <h3 data-i18n="feat.f3.title">中央仓库依赖追踪</h3>
-              </div>
-              <p data-i18n="feat.f3.desc">沿软链接最多追踪 40 层并兼容大小写不敏感文件系统。若中央仓库直接或间接指向待删除项，立即停止处理防止误删源目录。</p>
-              <span class="feature-ref">src/safety.js · tracePath() / dependencySnapshot()</span>
-            </article>
-
-            <article class="feature-item">
-              <div class="feature-head">
-                <svg class="feature-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="2" y="10" width="2.5" height="3.5"/><rect x="6.75" y="6.5" width="2.5" height="7"/><rect x="11.5" y="3" width="2.5" height="10.5"/></svg>
-                <h3 data-i18n="feat.f4.title">四级离线来源溯源</h3>
-              </div>
-              <p data-i18n="feat.f4.desc">零网络请求聚合 skill-lock、Git remote、插件清单、SKILL.md SHA-256 与 Git tree SHA-1，输出高 / 中 / 低 / 未知置信度及多源仓库冲突告警。</p>
-              <span class="feature-ref">src/provenance.js · analyzeProvenance()</span>
-            </article>
-
-            <article class="feature-item">
-              <div class="feature-head">
-                <svg class="feature-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M2.5 3.5h4l1.25 1.5H13.5v7.5h-11V3.5z"/></svg>
-                <h3 data-i18n="feat.f5.title">保留根目录与普通文件</h3>
-              </div>
-              <p data-i18n="feat.f5.desc">所有修改操作仅处理 skills/ 下的直接子目录与软链接，保留根目录本身及普通文件。父目录若为软链接也会直接拒绝。</p>
-              <span class="feature-ref">src/safety.js · plainParents()</span>
-            </article>
-
-            <article class="feature-item">
-              <div class="feature-head">
-                <svg class="feature-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M5.5 3.5L2.5 8l3 4.5M10.5 3.5l3 4.5-3 4.5M8.75 3l-1.5 10"/></svg>
-                <h3 data-i18n="feat.f6.title">JSON 报告与平台纠错</h3>
-              </div>
-              <p data-i18n="feat.f6.desc">check --json 输出结构化分组、散落副本、冲突项与失效链接数组；传入未知平台 ID 时自动给出编辑距离相近的官方 ID 建议。</p>
-              <span class="feature-ref">src/cli.js · formatCheck()</span>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- [06] Supported Platforms Directory -->
       <section class="block" id="platforms" aria-labelledby="platforms-heading">
         <div class="block-label-col">
-          <span class="block-index">[06]</span>
-          <h2 class="block-label" id="platforms-heading" data-i18n="plat.label">支持的平台</h2>
+          <span class="block-index">[04]</span>
+          <h2 class="block-label" id="platforms-heading">支持 79 个 AI 编程平台</h2>
         </div>
 
         <div class="block-body">
-          <p class="block-lead" data-i18n-html="plat.lead">数据同步自 <code>agents.json</code>（参考 <a href="https://github.com/vercel-labs/skills" target="_blank" rel="noopener noreferrer">vercel-labs/skills</a>）。点击任意 CLI ID 即可复制对应命令。</p>
+          <p class="block-lead">数据来自 <code>agents.json</code>（参考 <a href="https://github.com/vercel-labs/skills" target="_blank" rel="noopener noreferrer">vercel-labs/skills</a>），点击 CLI ID 复制命令。</p>
 
           <div class="platforms-toolbar">
             <div class="filter-tabs" role="tablist" aria-label="Platform mode filter">
-              <button type="button" role="tab" aria-selected="true" data-filter="all" data-i18n="plat.filter.all">全部 (79)</button>
-              <button type="button" role="tab" aria-selected="false" data-filter="link" data-i18n="plat.filter.link">同步链接 (23 目录)</button>
-              <button type="button" role="tab" aria-selected="false" data-filter="legacy" data-i18n="plat.filter.legacy">历史遗留 (46 目录)</button>
-              <button type="button" role="tab" aria-selected="false" data-filter="central" data-i18n="plat.filter.central">原生中央 (7)</button>
-              <button type="button" role="tab" aria-selected="false" data-filter="project_only" data-i18n="plat.filter.project">仅项目级 (2)</button>
+              <button type="button" role="tab" aria-selected="true" data-filter="all">全部 (79)</button>
+              <button type="button" role="tab" aria-selected="false" data-filter="link">同步链接 (23)</button>
+              <button type="button" role="tab" aria-selected="false" data-filter="legacy">历史遗留 (46)</button>
+              <button type="button" role="tab" aria-selected="false" data-filter="central">原生中央 (7)</button>
+              <button type="button" role="tab" aria-selected="false" data-filter="project_only">仅项目级 (2)</button>
             </div>
 
             <div class="search-row">
               <div class="search-field">
                 <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25L13.5 13.5"/></svg>
-                <input type="search" id="platform-search" placeholder="搜索平台名称、CLI ID 或目录路径..." aria-label="Search platforms" autocomplete="off">
+                <input type="search" id="platform-search" placeholder="搜索平台名、CLI ID 或路径..." aria-label="搜索平台名、CLI ID 或路径..." autocomplete="off">
               </div>
-              <span class="platform-status" id="platform-status">正在加载 agents.json ...</span>
+              <span class="platform-status" id="platform-status">显示 10 / 72 项</span>
             </div>
           </div>
 
@@ -499,90 +354,495 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="plat.th.name">平台名称</th>
-                  <th data-i18n="plat.th.id">CLI ID</th>
-                  <th data-i18n="plat.th.path">全局目录 / 项目路径</th>
-                  <th data-i18n="plat.th.mode">模式</th>
+                  <th>平台名称</th>
+                  <th>CLI ID</th>
+                  <th>目录路径</th>
+                  <th>模式</th>
                 </tr>
               </thead>
               <tbody id="platform-tbody">
-                <tr class="empty-row"><td colspan="4" data-i18n="plat.loading">正在读取平台清单...</td></tr>
+                <tr data-mode="link" data-search="aiderdesk aider-desk .aider-desk/skills">
+                  <td class="platform-name">AiderDesk</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync aider-desk" title="skillc sync aider-desk" aria-label="skillc sync aider-desk">aider-desk</button></div></td>
+                  <td class="path-cell">~/.aider-desk/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="antigravity, antigravity cli antigravity antigravity-cli .gemini/config/skills">
+                  <td class="platform-name">Antigravity, Antigravity CLI</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync antigravity" title="skillc sync antigravity" aria-label="skillc sync antigravity">antigravity</button><button type="button" class="id-chip" data-copy-cmd="skillc sync antigravity-cli" title="skillc sync antigravity-cli" aria-label="skillc sync antigravity-cli">antigravity-cli</button></div></td>
+                  <td class="path-cell">~/.gemini/config/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="astrbot astrbot .astrbot/data/skills">
+                  <td class="platform-name">AstrBot</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync astrbot" title="skillc sync astrbot" aria-label="skillc sync astrbot">astrbot</button></div></td>
+                  <td class="path-cell">~/.astrbot/data/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="ibm bob bob .bob/skills">
+                  <td class="platform-name">IBM Bob</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync bob" title="skillc sync bob" aria-label="skillc sync bob">bob</button></div></td>
+                  <td class="path-cell">~/.bob/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="claude code claude-code .claude/skills">
+                  <td class="platform-name">Claude Code</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync claude-code" title="skillc sync claude-code" aria-label="skillc sync claude-code">claude-code</button></div></td>
+                  <td class="path-cell">~/.claude/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="openclaw openclaw .openclaw/skills">
+                  <td class="platform-name">OpenClaw</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync openclaw" title="skillc sync openclaw" aria-label="skillc sync openclaw">openclaw</button></div></td>
+                  <td class="path-cell">~/.openclaw/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="codearts agent codearts-agent .codeartsdoer/skills">
+                  <td class="platform-name">CodeArts Agent</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync codearts-agent" title="skillc sync codearts-agent" aria-label="skillc sync codearts-agent">codearts-agent</button></div></td>
+                  <td class="path-cell">~/.codeartsdoer/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="codebuddy codebuddy .codebuddy/skills">
+                  <td class="platform-name">CodeBuddy</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync codebuddy" title="skillc sync codebuddy" aria-label="skillc sync codebuddy">codebuddy</button></div></td>
+                  <td class="path-cell">~/.codebuddy/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="codemaker codemaker .codemaker/skills">
+                  <td class="platform-name">Codemaker</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync codemaker" title="skillc sync codemaker" aria-label="skillc sync codemaker">codemaker</button></div></td>
+                  <td class="path-cell">~/.codemaker/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="continue continue .continue/skills">
+                  <td class="platform-name">Continue</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync continue" title="skillc sync continue" aria-label="skillc sync continue">continue</button></div></td>
+                  <td class="path-cell">~/.continue/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="cortex code cortex .snowflake/cortex/skills" class="extra-row">
+                  <td class="platform-name">Cortex Code</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync cortex" title="skillc sync cortex" aria-label="skillc sync cortex">cortex</button></div></td>
+                  <td class="path-cell">~/.snowflake/cortex/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="hermes agent hermes-agent .hermes/skills" class="extra-row">
+                  <td class="platform-name">Hermes Agent</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync hermes-agent" title="skillc sync hermes-agent" aria-label="skillc sync hermes-agent">hermes-agent</button></div></td>
+                  <td class="path-cell">~/.hermes/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="inference.sh inference-sh .inferencesh/skills" class="extra-row">
+                  <td class="platform-name">inference.sh</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync inference-sh" title="skillc sync inference-sh" aria-label="skillc sync inference-sh">inference-sh</button></div></td>
+                  <td class="path-cell">~/.inferencesh/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="kode kode .kode/skills" class="extra-row">
+                  <td class="platform-name">Kode</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync kode" title="skillc sync kode" aria-label="skillc sync kode">kode</button></div></td>
+                  <td class="path-cell">~/.kode/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="lingma lingma .lingma/skills" class="extra-row">
+                  <td class="platform-name">Lingma</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync lingma" title="skillc sync lingma" aria-label="skillc sync lingma">lingma</button></div></td>
+                  <td class="path-cell">~/.lingma/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="moxby moxby .moxby/skills" class="extra-row">
+                  <td class="platform-name">Moxby</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync moxby" title="skillc sync moxby" aria-label="skillc sync moxby">moxby</button></div></td>
+                  <td class="path-cell">~/.moxby/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="ona ona .ona/skills" class="extra-row">
+                  <td class="platform-name">Ona</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync ona" title="skillc sync ona" aria-label="skillc sync ona">ona</button></div></td>
+                  <td class="path-cell">~/.ona/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="terramind terramind .terramind/skills" class="extra-row">
+                  <td class="platform-name">Terramind</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync terramind" title="skillc sync terramind" aria-label="skillc sync terramind">terramind</button></div></td>
+                  <td class="path-cell">~/.terramind/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="tinycloud tinycloud .tinycloud/skills" class="extra-row">
+                  <td class="platform-name">Tinycloud</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync tinycloud" title="skillc sync tinycloud" aria-label="skillc sync tinycloud">tinycloud</button></div></td>
+                  <td class="path-cell">~/.tinycloud/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="trae trae .trae/skills" class="extra-row">
+                  <td class="platform-name">Trae</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync trae" title="skillc sync trae" aria-label="skillc sync trae">trae</button></div></td>
+                  <td class="path-cell">~/.trae/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="trae cn trae-cn .trae-cn/skills" class="extra-row">
+                  <td class="platform-name">Trae CN</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync trae-cn" title="skillc sync trae-cn" aria-label="skillc sync trae-cn">trae-cn</button></div></td>
+                  <td class="path-cell">~/.trae-cn/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="neovate neovate .neovate/skills" class="extra-row">
+                  <td class="platform-name">Neovate</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync neovate" title="skillc sync neovate" aria-label="skillc sync neovate">neovate</button></div></td>
+                  <td class="path-cell">~/.neovate/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="link" data-search="adal adal .adal/skills" class="extra-row">
+                  <td class="platform-name">AdaL</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync adal" title="skillc sync adal" aria-label="skillc sync adal">adal</button></div></td>
+                  <td class="path-cell">~/.adal/skills</td>
+                  <td><span class="badge is-link">同步链接</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="amp, replit, universal amp replit universal .config/agents/skills" class="extra-row">
+                  <td class="platform-name">Amp, Replit, Universal</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync amp" title="skillc sync amp" aria-label="skillc sync amp">amp</button><button type="button" class="id-chip" data-copy-cmd="skillc sync replit" title="skillc sync replit" aria-label="skillc sync replit">replit</button><button type="button" class="id-chip" data-copy-cmd="skillc sync universal" title="skillc sync universal" aria-label="skillc sync universal">universal</button></div></td>
+                  <td class="path-cell">~/.config/agents/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="autohand code cli autohand-code .autohand/skills" class="extra-row">
+                  <td class="platform-name">Autohand Code CLI</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync autohand-code" title="skillc sync autohand-code" aria-label="skillc sync autohand-code">autohand-code</button></div></td>
+                  <td class="path-cell">~/.autohand/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="augment augment .augment/skills" class="extra-row">
+                  <td class="platform-name">Augment</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync augment" title="skillc sync augment" aria-label="skillc sync augment">augment</button></div></td>
+                  <td class="path-cell">~/.augment/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="cline cline .cline/skills" class="extra-row">
+                  <td class="platform-name">Cline</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync cline" title="skillc sync cline" aria-label="skillc sync cline">cline</button></div></td>
+                  <td class="path-cell">~/.cline/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="code studio codestudio .codestudio/skills" class="extra-row">
+                  <td class="platform-name">Code Studio</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync codestudio" title="skillc sync codestudio" aria-label="skillc sync codestudio">codestudio</button></div></td>
+                  <td class="path-cell">~/.codestudio/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="codex codex .codex/skills" class="extra-row">
+                  <td class="platform-name">Codex</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync codex" title="skillc sync codex" aria-label="skillc sync codex">codex</button></div></td>
+                  <td class="path-cell">~/.codex/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="command code command-code .commandcode/skills" class="extra-row">
+                  <td class="platform-name">Command Code</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync command-code" title="skillc sync command-code" aria-label="skillc sync command-code">command-code</button></div></td>
+                  <td class="path-cell">~/.commandcode/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="crush crush .config/crush/skills" class="extra-row">
+                  <td class="platform-name">Crush</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync crush" title="skillc sync crush" aria-label="skillc sync crush">crush</button></div></td>
+                  <td class="path-cell">~/.config/crush/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="cursor cursor .cursor/skills" class="extra-row">
+                  <td class="platform-name">Cursor</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync cursor" title="skillc sync cursor" aria-label="skillc sync cursor">cursor</button></div></td>
+                  <td class="path-cell">~/.cursor/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="deep agents deepagents .deepagents/agent/skills" class="extra-row">
+                  <td class="platform-name">Deep Agents</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync deepagents" title="skillc sync deepagents" aria-label="skillc sync deepagents">deepagents</button></div></td>
+                  <td class="path-cell">~/.deepagents/agent/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="devin for terminal devin .config/devin/skills" class="extra-row">
+                  <td class="platform-name">Devin for Terminal</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync devin" title="skillc sync devin" aria-label="skillc sync devin">devin</button></div></td>
+                  <td class="path-cell">~/.config/devin/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="droid droid .factory/skills" class="extra-row">
+                  <td class="platform-name">Droid</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync droid" title="skillc sync droid" aria-label="skillc sync droid">droid</button></div></td>
+                  <td class="path-cell">~/.factory/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="firebender firebender .firebender/skills" class="extra-row">
+                  <td class="platform-name">Firebender</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync firebender" title="skillc sync firebender" aria-label="skillc sync firebender">firebender</button></div></td>
+                  <td class="path-cell">~/.firebender/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="forgecode forgecode .forge/skills" class="extra-row">
+                  <td class="platform-name">ForgeCode</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync forgecode" title="skillc sync forgecode" aria-label="skillc sync forgecode">forgecode</button></div></td>
+                  <td class="path-cell">~/.forge/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="gemini cli gemini-cli .gemini/skills" class="extra-row">
+                  <td class="platform-name">Gemini CLI</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync gemini-cli" title="skillc sync gemini-cli" aria-label="skillc sync gemini-cli">gemini-cli</button></div></td>
+                  <td class="path-cell">~/.gemini/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="github copilot github-copilot .copilot/skills" class="extra-row">
+                  <td class="platform-name">GitHub Copilot</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync github-copilot" title="skillc sync github-copilot" aria-label="skillc sync github-copilot">github-copilot</button></div></td>
+                  <td class="path-cell">~/.copilot/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="goose goose .config/goose/skills" class="extra-row">
+                  <td class="platform-name">Goose</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync goose" title="skillc sync goose" aria-label="skillc sync goose">goose</button></div></td>
+                  <td class="path-cell">~/.config/goose/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="grok build grok .grok/skills" class="extra-row">
+                  <td class="platform-name">Grok Build</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync grok" title="skillc sync grok" aria-label="skillc sync grok">grok</button></div></td>
+                  <td class="path-cell">~/.grok/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="iflow cli (deprecated) iflow-cli .iflow/skills" class="extra-row">
+                  <td class="platform-name">iFlow CLI (deprecated)</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync iflow-cli" title="skillc sync iflow-cli" aria-label="skillc sync iflow-cli">iflow-cli</button></div></td>
+                  <td class="path-cell">~/.iflow/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="jazz jazz .jazz/skills" class="extra-row">
+                  <td class="platform-name">Jazz</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync jazz" title="skillc sync jazz" aria-label="skillc sync jazz">jazz</button></div></td>
+                  <td class="path-cell">~/.jazz/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="junie junie .junie/skills" class="extra-row">
+                  <td class="platform-name">Junie</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync junie" title="skillc sync junie" aria-label="skillc sync junie">junie</button></div></td>
+                  <td class="path-cell">~/.junie/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="kilo code kilo .kilo/skills" class="extra-row">
+                  <td class="platform-name">Kilo Code</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync kilo" title="skillc sync kilo" aria-label="skillc sync kilo">kilo</button></div></td>
+                  <td class="path-cell">~/.kilo/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="kilo code (legacy) kilo .kilocode/skills" class="extra-row">
+                  <td class="platform-name">Kilo Code (legacy)</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync kilo" title="skillc sync kilo" aria-label="skillc sync kilo">kilo</button></div></td>
+                  <td class="path-cell">~/.kilocode/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="kimchi kimchi .config/kimchi/harness/skills" class="extra-row">
+                  <td class="platform-name">Kimchi</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync kimchi" title="skillc sync kimchi" aria-label="skillc sync kimchi">kimchi</button></div></td>
+                  <td class="path-cell">~/.config/kimchi/harness/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="kiro cli kiro-cli .kiro/skills" class="extra-row">
+                  <td class="platform-name">Kiro CLI</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync kiro-cli" title="skillc sync kiro-cli" aria-label="skillc sync kiro-cli">kiro-cli</button></div></td>
+                  <td class="path-cell">~/.kiro/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="mcpjam mcpjam .mcpjam/skills" class="extra-row">
+                  <td class="platform-name">MCPJam</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync mcpjam" title="skillc sync mcpjam" aria-label="skillc sync mcpjam">mcpjam</button></div></td>
+                  <td class="path-cell">~/.mcpjam/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="minimax code minimax-code .minimax/skills" class="extra-row">
+                  <td class="platform-name">MiniMax Code</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync minimax-code" title="skillc sync minimax-code" aria-label="skillc sync minimax-code">minimax-code</button></div></td>
+                  <td class="path-cell">~/.minimax/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="mistral vibe mistral-vibe .vibe/skills" class="extra-row">
+                  <td class="platform-name">Mistral Vibe</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync mistral-vibe" title="skillc sync mistral-vibe" aria-label="skillc sync mistral-vibe">mistral-vibe</button></div></td>
+                  <td class="path-cell">~/.vibe/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="mux mux .mux/skills" class="extra-row">
+                  <td class="platform-name">Mux</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync mux" title="skillc sync mux" aria-label="skillc sync mux">mux</button></div></td>
+                  <td class="path-cell">~/.mux/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="opencode opencode .config/opencode/skills" class="extra-row">
+                  <td class="platform-name">OpenCode</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync opencode" title="skillc sync opencode" aria-label="skillc sync opencode">opencode</button></div></td>
+                  <td class="path-cell">~/.config/opencode/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="openhands openhands .openhands/skills" class="extra-row">
+                  <td class="platform-name">OpenHands</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync openhands" title="skillc sync openhands" aria-label="skillc sync openhands">openhands</button></div></td>
+                  <td class="path-cell">~/.openhands/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="openclaw (legacy clawdbot) openclaw .clawdbot/skills" class="extra-row">
+                  <td class="platform-name">OpenClaw (legacy Clawdbot)</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync openclaw" title="skillc sync openclaw" aria-label="skillc sync openclaw">openclaw</button></div></td>
+                  <td class="path-cell">~/.clawdbot/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="openclaw (legacy moltbot) openclaw .moltbot/skills" class="extra-row">
+                  <td class="platform-name">OpenClaw (legacy Moltbot)</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync openclaw" title="skillc sync openclaw" aria-label="skillc sync openclaw">openclaw</button></div></td>
+                  <td class="path-cell">~/.moltbot/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="pi pi .pi/agent/skills" class="extra-row">
+                  <td class="platform-name">Pi</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync pi" title="skillc sync pi" aria-label="skillc sync pi">pi</button></div></td>
+                  <td class="path-cell">~/.pi/agent/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="posit assistant posit-assistant .posit/assistant/skills" class="extra-row">
+                  <td class="platform-name">Posit Assistant</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync posit-assistant" title="skillc sync posit-assistant" aria-label="skillc sync posit-assistant">posit-assistant</button></div></td>
+                  <td class="path-cell">~/.posit/assistant/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="qoder qoder .qoder/skills" class="extra-row">
+                  <td class="platform-name">Qoder</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync qoder" title="skillc sync qoder" aria-label="skillc sync qoder">qoder</button></div></td>
+                  <td class="path-cell">~/.qoder/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="qoder cn qoder-cn .qoder-cn/skills" class="extra-row">
+                  <td class="platform-name">Qoder CN</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync qoder-cn" title="skillc sync qoder-cn" aria-label="skillc sync qoder-cn">qoder-cn</button></div></td>
+                  <td class="path-cell">~/.qoder-cn/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="qwen code qwen-code .qwen/skills" class="extra-row">
+                  <td class="platform-name">Qwen Code</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync qwen-code" title="skillc sync qwen-code" aria-label="skillc sync qwen-code">qwen-code</button></div></td>
+                  <td class="path-cell">~/.qwen/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="reasonix reasonix .reasonix/skills" class="extra-row">
+                  <td class="platform-name">Reasonix</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync reasonix" title="skillc sync reasonix" aria-label="skillc sync reasonix">reasonix</button></div></td>
+                  <td class="path-cell">~/.reasonix/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="rovo dev rovodev .rovodev/skills" class="extra-row">
+                  <td class="platform-name">Rovo Dev</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync rovodev" title="skillc sync rovodev" aria-label="skillc sync rovodev">rovodev</button></div></td>
+                  <td class="path-cell">~/.rovodev/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="roo code roo .roo/skills" class="extra-row">
+                  <td class="platform-name">Roo Code</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync roo" title="skillc sync roo" aria-label="skillc sync roo">roo</button></div></td>
+                  <td class="path-cell">~/.roo/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="tabnine cli tabnine-cli .tabnine/agent/skills" class="extra-row">
+                  <td class="platform-name">Tabnine CLI</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync tabnine-cli" title="skillc sync tabnine-cli" aria-label="skillc sync tabnine-cli">tabnine-cli</button></div></td>
+                  <td class="path-cell">~/.tabnine/agent/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="windsurf windsurf .codeium/windsurf/skills" class="extra-row">
+                  <td class="platform-name">Windsurf</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync windsurf" title="skillc sync windsurf" aria-label="skillc sync windsurf">windsurf</button></div></td>
+                  <td class="path-cell">~/.codeium/windsurf/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="zcode zcode .zcode/skills" class="extra-row">
+                  <td class="platform-name">ZCode</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync zcode" title="skillc sync zcode" aria-label="skillc sync zcode">zcode</button></div></td>
+                  <td class="path-cell">~/.zcode/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="zencoder, zenflow zencoder zenflow .zencoder/skills" class="extra-row">
+                  <td class="platform-name">Zencoder, Zenflow</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync zencoder" title="skillc sync zencoder" aria-label="skillc sync zencoder">zencoder</button><button type="button" class="id-chip" data-copy-cmd="skillc sync zenflow" title="skillc sync zenflow" aria-label="skillc sync zenflow">zenflow</button></div></td>
+                  <td class="path-cell">~/.zencoder/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="legacy" data-search="pochi pochi .pochi/skills" class="extra-row">
+                  <td class="platform-name">Pochi</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc sync pochi" title="skillc sync pochi" aria-label="skillc sync pochi">pochi</button></div></td>
+                  <td class="path-cell">~/.pochi/skills</td>
+                  <td><span class="badge is-legacy">历史遗留</span></td>
+                </tr>
+                <tr data-mode="central" data-search="dexto, fx, kimi code cli, loaf, sarvam code, warp, zed dexto fx kimi-code-cli loaf sarvam-code warp zed .agents/skills" class="extra-row">
+                  <td class="platform-name">Dexto, fx, Kimi Code CLI, Loaf, Sarvam Code, Warp, Zed</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc check dexto" title="skillc check dexto" aria-label="skillc check dexto">dexto</button><button type="button" class="id-chip" data-copy-cmd="skillc check fx" title="skillc check fx" aria-label="skillc check fx">fx</button><button type="button" class="id-chip" data-copy-cmd="skillc check kimi-code-cli" title="skillc check kimi-code-cli" aria-label="skillc check kimi-code-cli">kimi-code-cli</button><button type="button" class="id-chip" data-copy-cmd="skillc check loaf" title="skillc check loaf" aria-label="skillc check loaf">loaf</button><button type="button" class="id-chip" data-copy-cmd="skillc check sarvam-code" title="skillc check sarvam-code" aria-label="skillc check sarvam-code">sarvam-code</button><button type="button" class="id-chip" data-copy-cmd="skillc check warp" title="skillc check warp" aria-label="skillc check warp">warp</button><button type="button" class="id-chip" data-copy-cmd="skillc check zed" title="skillc check zed" aria-label="skillc check zed">zed</button></div></td>
+                  <td class="path-cell">~/.agents/skills</td>
+                  <td><span class="badge is-central">原生中央</span></td>
+                </tr>
+                <tr data-mode="project_only" data-search="eve eve agent/skills" class="extra-row">
+                  <td class="platform-name">Eve</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc check eve" title="skillc check eve" aria-label="skillc check eve">eve</button></div></td>
+                  <td class="path-cell">项目级：agent/skills</td>
+                  <td><span class="badge">仅项目级</span></td>
+                </tr>
+                <tr data-mode="project_only" data-search="promptscript promptscript .agents/skills" class="extra-row">
+                  <td class="platform-name">PromptScript</td>
+                  <td><div class="id-list"><button type="button" class="id-chip" data-copy-cmd="skillc check promptscript" title="skillc check promptscript" aria-label="skillc check promptscript">promptscript</button></div></td>
+                  <td class="path-cell">项目级：.agents/skills</td>
+                  <td><span class="badge">仅项目级</span></td>
+                </tr>
               </tbody>
             </table>
           </div>
 
           <div class="platform-actions">
-            <button type="button" class="btn-secondary" id="platform-toggle-btn" hidden data-i18n="plat.expand">展开全部</button>
-            <span class="platform-hint" data-i18n-html="plat.source">数据文件：<a href="./data/agents.json" target="_blank" rel="noopener noreferrer">data/agents.json</a> · 校验日期 2027-01-01</span>
+            <button type="button" class="btn-secondary" id="platform-toggle-btn">展开全部 (72)</button>
+            <span class="platform-hint"><a href="./data/agents.json" target="_blank" rel="noopener noreferrer">data/agents.json</a> · 2027-01-01</span>
           </div>
         </div>
       </section>
 
-      <!-- Closing CTA -->
-      <section class="block" id="ready" aria-labelledby="ready-heading">
-        <div class="block-label-col">
-          <span class="block-index">[--]</span>
-          <h2 class="block-label" id="ready-heading" data-i18n="ready.label">开始使用</h2>
-        </div>
-
-        <div class="block-body">
-          <p class="block-lead" data-i18n="ready.lead">一条命令盘点全部本地平台目录，不改写中央仓库，无任何运行时依赖。</p>
-          <div class="closing-cta">
-            <button type="button" class="btn-primary" id="closing-copy-btn" data-copy-text="npx skillc" data-i18n="ready.cta">复制 npx skillc</button>
-            <a href="https://github.com/maxlee/skillc#readme" class="btn-secondary" target="_blank" rel="noopener noreferrer" data-i18n="ready.readme">阅读 README ↗</a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Iconic opencode.ai-style Footer -->
       <footer class="site-footer">
         <div class="footer-left">
           <ul class="footer-links">
             <li><a href="https://github.com/maxlee/skillc" target="_blank" rel="noopener noreferrer">GitHub ↗</a></li>
-            <li><a href="https://www.npmjs.com/package/skillc" target="_blank" rel="noopener noreferrer">npm ↗</a></li>
-            <li><a href="https://github.com/maxlee/skillc#readme" target="_blank" rel="noopener noreferrer">README ↗</a></li>
-            <li><a href="./data/agents.json" target="_blank" rel="noopener noreferrer">agents.json ↗</a></li>
             <li><a href="https://github.com/maxlee/skillc/issues" target="_blank" rel="noopener noreferrer">Issues ↗</a></li>
+            <li><a href="https://www.npmjs.com/package/skillc" target="_blank" rel="noopener noreferrer">npm ↗</a></li>
+            <li><a href="./data/agents.json" target="_blank" rel="noopener noreferrer">agents.json ↗</a></li>
           </ul>
 
           <div class="footer-mobile-controls">
             <div class="theme-toggle" role="group" aria-label="Theme">
-              <button type="button" data-theme-value="system" aria-pressed="true" aria-label="System theme" title="System">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="2" y="3" width="12" height="8"/><path d="M5.5 13h5M8 11v2"/></svg>
-              </button>
-              <button type="button" data-theme-value="light" aria-pressed="false" aria-label="Light theme" title="Light">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35L3.6 12.4"/></svg>
-              </button>
-              <button type="button" data-theme-value="dark" aria-pressed="false" aria-label="Dark theme" title="Dark">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M12.8 10.1A5.25 5.25 0 0 1 5.9 3.2a5.25 5.25 0 1 0 6.9 6.9z"/></svg>
-              </button>
-            </div>
+            <button type="button" data-theme-value="system" aria-pressed="true" aria-label="System theme" title="System">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="2" y="3" width="12" height="8"/><path d="M5.5 13h5M8 11v2"/></svg>
+            </button>
+            <button type="button" data-theme-value="light" aria-pressed="false" aria-label="Light theme" title="Light">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35L3.6 12.4"/></svg>
+            </button>
+            <button type="button" data-theme-value="dark" aria-pressed="false" aria-label="Dark theme" title="Dark">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M12.8 10.1A5.25 5.25 0 0 1 5.9 3.2a5.25 5.25 0 1 0 6.9 6.9z"/></svg>
+            </button>
+          </div>
             <div class="lang-toggle" role="group" aria-label="Language">
-              <button type="button" data-lang-value="zh-Hans" aria-pressed="true">中文</button>
-              <button type="button" data-lang-value="en" aria-pressed="false">EN</button>
-            </div>
+            <a href="./" hreflang="zh-Hans" aria-current="page">中文</a>
+            <a href="./en/" hreflang="en">EN</a>
+          </div>
           </div>
 
-          <p class="footer-copy">skillc v0.1.1<br><span data-i18n="footer.copy">零依赖本地 CLI · macOS / Linux</span></p>
+          <p class="footer-copy">skillc v0.1.1 · 零依赖本地 CLI · macOS / Linux</p>
         </div>
 
         <div class="footer-wordmark-wrap" aria-hidden="true">
-          <!-- Full-width geometric mark + two-tone SKILLC wordmark -->
           <svg class="footer-wordmark" viewBox="0 0 716 120" fill="none" shape-rendering="crispEdges">
-            <!-- Block mark (echoing opencode.ai nested square icon) -->
             <path class="wm-primary" d="M0 12h96v96H0V12zm22 22v52h52V34H22z"/>
             <rect class="wm-inner" x="34" y="46" width="28" height="28"/>
-            <!-- S (secondary) -->
             <path class="wm-secondary" d="M136 12h92v20h-68v16h68v60h-92V88h68V68h-68V12z"/>
-            <!-- K (secondary) -->
             <path class="wm-secondary" d="M248 12h24v38l44-38h32l-46 40 48 56h-32l-36-42-10 8v34h-24V12z"/>
-            <!-- I (secondary) -->
             <path class="wm-secondary" d="M368 12h24v96h-24V12z"/>
-            <!-- L (secondary) -->
             <path class="wm-secondary" d="M412 12h24v76h64v20h-88V12z"/>
-            <!-- L (secondary) -->
             <path class="wm-secondary" d="M518 12h24v76h64v20h-88V12z"/>
-            <!-- C (primary, matched width 92px) -->
             <path class="wm-primary" d="M624 12h92v20h-68v56h68v20h-92V12z"/>
           </svg>
         </div>
